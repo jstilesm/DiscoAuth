@@ -104,17 +104,12 @@ fastify.get("/login/callback", async function (request, reply) {
   return reply.redirect("/");
 });
 
-fastify.register(function authedScope(instance) {
+
+fastify.register(function authedAPIScope(instance) {
   instance.addHook("preHandler", async (request, reply) => {
     if (!request.session.authenticated) {
-      return reply.code(401).send({ error: "Unauthorized" });
+        return reply.code(401).send({ error: "Unauthorized" });
     }
-  });
-
-  instance.register(fastifyHttpProxy, {
-    upstream: "http://plotpi.ts.batchmate.cloud:8889/cam",
-    prefix: "/cam",
-    undici: proxyAgent as any,
   });
 
   instance.get("/api/config", async function (request, reply) {
@@ -150,10 +145,25 @@ fastify.register(function authedScope(instance) {
   });
 });
 
-fastify.register(fastifyStatic, {
-  root: path.join(import.meta.dirname, "web"),
-  prefix: "/",
+fastify.register(function authedScope(instance) {
+  instance.addHook("preHandler", async (request, reply) => {
+    if (!request.session.authenticated) {
+        return reply.redirect("/login")
+      }
+  });
+
+  instance.register(fastifyStatic, {
+    root: path.join(import.meta.dirname, "web"),
+    prefix: "/",
+  });
+
+  instance.register(fastifyHttpProxy, {
+    upstream: "http://plotpi.ts.batchmate.cloud:8889/cam",
+    prefix: "/cam",
+    undici: proxyAgent as any,
+  });
 });
+
 
 fastify.listen({ host: "0.0.0.0", port: 3000 }, function (err, address) {
   if (err) {
