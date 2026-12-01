@@ -1,2 +1,2 @@
 # DiscoAuth
-Auth Coupling Framework for Disco Applications at recurse
+Plotter Auth Framework and Frontend for Plotter Users
