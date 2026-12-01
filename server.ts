@@ -30,7 +30,7 @@ import {
   resolvePen,
 } from "./hpg1/bed.ts";
 import { proxyAgent } from "./dispatcher.ts";
-import { fetchBatchmateUser, type BatchmateUser } from "./batchmate.ts";
+import { BATCHMATE_USER_VERSION, fetchBatchmateUser, type BatchmateUser } from "./batchmate.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -143,8 +143,11 @@ fastify.register(function authedAPIScope(instance) {
     if (!request.session.authenticated) {
         return reply.code(401).send({ error: "Unauthorized" });
     }
-    // Sessions from before the app asked for a profile: try once, remember the answer.
-    if (request.session.user === undefined && request.session.accessToken) {
+    // Sessions from before the app asked for a profile, or named under older rules (e.g. by
+    // email address): look up again once, remember the answer.
+    const user = request.session.user;
+    const stale = user === undefined || (user !== null && user.version !== BATCHMATE_USER_VERSION);
+    if (stale && request.session.accessToken) {
       request.session.user = await fetchBatchmateUser(request.session.accessToken, request.log);
     }
   });
@@ -309,9 +312,8 @@ async function handlePlotRequest(
     typeof body.name === "string"
       ? body.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_PLOT_NAME)
       : "";
-  const name =
-    requestedName ||
-    `paint-plotter-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.hpgl`;
+  // Unnamed plots go by who sent them, e.g. "Ada-Lovelace.hpgl".
+  const name = requestedName || `${plotqUser}.hpgl`;
 
   const { hpgl, rewritten } = sanitizePens(body.hpgl);
   const controller = new AbortController();

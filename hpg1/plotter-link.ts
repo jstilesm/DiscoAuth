@@ -71,7 +71,7 @@ export interface PlotqOptions {
   baseUrl: string;
   /** plotq's owner field: `^[A-Za-z0-9_-]+$`. */
   user: string;
-  /** Display name on the kiosk, e.g. "paint-plotter-2026-12-01.hpgl". */
+  /** Display name on the kiosk, e.g. "Ada-Lovelace.hpgl". */
   name: string;
   /** Stops *watching* the job. It does not cancel it - see cancelJob. */
   signal?: AbortSignal;

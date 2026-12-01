@@ -956,13 +956,12 @@ async function copyHpgl() {
 
 function downloadHpgl() {
   if (!state.hpgl) return setStatus("Nothing to download yet.", true);
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const url = URL.createObjectURL(
     new Blob([state.hpgl], { type: "text/plain" }),
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `paint-plotter-${stamp}.hpgl`;
+  link.download = `${state.user.plotqUser || "drawing"}.hpgl`;
   link.click();
   URL.revokeObjectURL(url);
   setStatus(`Saved ${link.download}`);
@@ -1190,10 +1189,22 @@ function wirePlotter() {
   sendButton.addEventListener("click", sendToPlotter);
   stopButton.addEventListener("click", stopPlot);
 
-  // Closing the tab doesn't cancel the plot (it's on the Pi's queue), but it does lose the
-  // only view of it and the Stop button - worth a prompt.
+  // Closing or reloading the tab doesn't cancel the plot (it's on the Pi's queue), but it does
+  // drop this page's live view of it - worth a prompt. Moving to another page of this site isn't:
+  // the Plot queue page shows the job and can cancel it.
+  let inAppNavigationAt = 0;
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (!link || event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.target && link.target !== "_self") return;
+    if (new URL(link.href, location.href).origin !== location.origin) return;
+    inAppNavigationAt = Date.now();
+  });
   window.addEventListener("beforeunload", (event) => {
     if (!plotting) return;
+    // The click comes just before this; a stale one (navigation cancelled) shouldn't count.
+    if (Date.now() - inAppNavigationAt < 1000) return;
     event.preventDefault();
     event.returnValue = "";
   });

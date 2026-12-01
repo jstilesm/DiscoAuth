@@ -2,16 +2,23 @@
 //
 // batchmate.id advertises the standard OIDC scopes (openid, profile, email) and a userinfo
 // endpoint in https://batchmate.id/.well-known/openid-configuration. We ask for `openid profile`
-// at login and name queue jobs by `preferred_username`, falling back to `name`. Which claims
-// batchmate fills in isn't documented, so both are treated as optional.
+// at login and name queue jobs by `name` (e.g. "Ada Lovelace" -> "Ada-Lovelace"), falling back to
+// `preferred_username`. batchmate fills `preferred_username` with the email address, so if that's
+// all there is we keep only the part before the @ - an address never goes on the kiosk. Which
+// claims batchmate fills in isn't documented, so both are treated as optional.
 
 const USERINFO_URL = "https://batchmate.id/oauth/userinfo";
+
+/** Bump when the naming rules change, so sessions holding an older lookup redo it. */
+export const BATCHMATE_USER_VERSION = 2;
 
 export interface BatchmateUser {
   /** For display, e.g. "Ada Lovelace". */
   name: string;
   /** plotq's job owner: `^[A-Za-z0-9_-]+$`. */
   plotqUser: string;
+  /** BATCHMATE_USER_VERSION when this was looked up. */
+  version: number;
 }
 
 /** Squeezes any string into plotq's allowed user characters. */
@@ -53,8 +60,10 @@ export async function fetchBatchmateUser(
     typeof claims[key] === "string" && (claims[key] as string).trim()
       ? (claims[key] as string).trim()
       : undefined;
-  // The batchmate username, else the display name. Neither -> the PLOTQ_USER fallback.
-  const handle = str("preferred_username") ?? str("name");
+  // The display name, else the batchmate username minus any email domain. Neither -> the
+  // PLOTQ_USER fallback.
+  const username = str("preferred_username")?.split("@")[0].trim() || undefined;
+  const handle = str("name") ?? username;
   const plotqUser = handle ? toPlotqUser(handle) : "";
   if (!plotqUser) {
     // Keys only - never log the values.
@@ -62,5 +71,5 @@ export async function fetchBatchmateUser(
     return null;
   }
 
-  return { name: str("name") ?? handle!, plotqUser };
+  return { name: handle!, plotqUser, version: BATCHMATE_USER_VERSION };
 }
