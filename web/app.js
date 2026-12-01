@@ -13,6 +13,7 @@
 
 import { computeFill } from "./fill.js";
 import { svgToRuns } from "./svg-import.js";
+import { mountPasteHpgl } from "./paste-hpgl.js";
 
 const LOGICAL_UNITS_PER_MM = 4; // 1 logical unit = 0.25mm
 const PEN_WIDTH_MM = 0.45; // typical fibre-tip plotter pen, for on-screen fidelity
@@ -64,6 +65,7 @@ const state = {
   hpgl: "",
   stickyStatus: null,
   plotter: { configured: false, url: "" },
+  user: { name: null, plotqUser: "", fromBatchmate: false },
   penColors: { 4: "#1b1b1b" },
   penNames: {},
   lightPens: [],
@@ -93,13 +95,12 @@ async function init() {
   state.availablePens = config.availablePens;
   state.pen = config.defaultPen;
   state.plotter = config.plotter ?? state.plotter;
+  state.user = config.user ?? state.user;
   state.logical = {
     width: Math.round(bedWidthMM * LOGICAL_UNITS_PER_MM),
     height: Math.round(bedHeightMM * LOGICAL_UNITS_PER_MM),
   };
 
-  document.getElementById("bed-label").textContent =
-    `Bed ${bedWidthMM} x ${bedHeightMM} mm - ${config.unitsPerMM} plotter units/mm`;
 
   // Lock both the drawing surface and the preview to the bed's proportions.
   const ratio = `${bedWidthMM} / ${bedHeightMM}`;
@@ -109,6 +110,7 @@ async function init() {
   buildPenPicker();
   wireControls();
   wirePlotter();
+  wireInfoBubbles();
   wireSvgImport();
   new ResizeObserver(resizeCanvas).observe(frame);
   resizeCanvas();
@@ -123,8 +125,11 @@ function buildPenPicker() {
     button.className = "pen";
     button.dataset.pen = String(slot);
     button.style.background = state.penColors[slot];
+    // The slot number is what the operator sees on the carousel, so it goes on the swatch.
+    button.textContent = String(slot);
+    if (state.lightPens.includes(slot)) button.classList.add("light");
     const label = state.penNames[slot]
-      ? `Pen ${slot} - ${state.penNames[slot]}`
+      ? `Pen ${slot} - ${state.penNames[slot]} (placeholder colour)`
       : `Pen ${slot}`;
     button.title = label;
     button.setAttribute("aria-label", label);
@@ -743,7 +748,7 @@ function onDrawingChanged() {
   render();
   document.getElementById("undo").disabled = state.undoStack.length === 0;
   document.getElementById("redo").disabled = state.redoStack.length === 0;
-  if (document.getElementById("live").checked) scheduleGenerate();
+  scheduleGenerate();
 }
 
 /* ------------------------------------------------------------ generation */
@@ -763,7 +768,7 @@ async function generate() {
   if (state.items.length === 0) {
     state.hpgl = "";
     previewFrame.innerHTML =
-      '<p class="empty">Draw something, then generate a plot.</p>';
+      '<p class="empty">Draw something to see the plot.</p>';
     codeEl.textContent = "IN;";
     renderStats(null);
     updateSendButton();
@@ -802,10 +807,6 @@ async function generate() {
         marginMM: Number(document.getElementById("margin").value),
         toleranceMM: Number(document.getElementById("tolerance").value),
         smoothPasses: Number(document.getElementById("smooth").value),
-        // Off by default: this plotter refuses a plot whose PA carries more than one pair.
-        maxPointsPerCommand: document.getElementById("batch-pa").checked
-          ? 8
-          : 1,
       }),
     });
 
@@ -881,11 +882,6 @@ function wireControls() {
     if (state.items.length > 0) commit([]);
   });
 
-  document.getElementById("batch-pa").addEventListener("change", () => {
-    if (document.getElementById("live").checked) scheduleGenerate();
-  });
-
-  document.getElementById("generate").addEventListener("click", generate);
   document.getElementById("copy").addEventListener("click", copyHpgl);
   document.getElementById("download").addEventListener("click", downloadHpgl);
 
@@ -900,7 +896,7 @@ function wireControls() {
     const output = document.getElementById(`${id}-out`);
     const sync = () => {
       output.textContent = format(input.value);
-      if (document.getElementById("live").checked) scheduleGenerate();
+      scheduleGenerate();
     };
     input.addEventListener("input", sync);
     sync();
@@ -930,6 +926,10 @@ function wireControls() {
         other.setAttribute("aria-selected", String(selected));
         document.getElementById(`tab-${other.dataset.tab}`).hidden = !selected;
       }
+      // The paste tab has its own name field and Send button; hide the drawing's.
+      document
+        .querySelector(".output-panel")
+        .classList.toggle("pasting", tab.dataset.tab === "paste");
     });
   }
 
@@ -971,28 +971,32 @@ function downloadHpgl() {
 /* -------------------------------------------------------- live plotting */
 
 // Sending drives a physical machine, so this half of the app is deliberately explicit: the
-// button says what will happen before it happens, progress is reported as what has been *sent*
-// (the plotter buffers ahead and its pen keeps moving after the last byte), and Stop is
-// reachable at any moment. The server does the pacing and the actual websocket; the browser
-// just POSTs the plot and reads back a stream of NDJSON events.
+// button says what will happen before it happens, and Stop is reachable at any moment.
+// Plots go onto the Pi's print queue (plotq). Every job waits there until someone at the
+// plotter checks the paper and pens on the kiosk and taps Print, and the queue only reports
+// state (waiting / plotting / finished), so the bar during plotting is elapsed time against a
+// transfer estimate, not real progress. The server talks to the queue; the browser just POSTs
+// the plot and reads back a stream of NDJSON events.
 
 const sendButton = document.getElementById("send");
 const stopButton = document.getElementById("stop");
 const plotFeed = document.getElementById("plot-feed");
 const plotBar = document.getElementById("plot-bar-fill");
 const plotLine = document.getElementById("plot-line");
+const plotNameInput = document.getElementById("plot-name");
 
 let plotting = false;
+let plotJobId = null;
 
 function updateSendButton() {
   if (plotting) return;
   const ready = state.plotter.configured && state.hpgl.length > 0;
   sendButton.disabled = !ready;
   sendButton.title = !state.plotter.configured
-    ? "No plotter configured - restart the server with PLOTTER_WS=ws://<pi-ip>:8080"
+    ? "No plotter configured - restart the server with PLOTQ_URL=http://<pi>:3001"
     : state.hpgl
-      ? `Stream this plot to ${state.plotter.url}`
-      : "Generate a plot first";
+      ? `Queue this plot at ${state.plotter.url} as ${state.user.plotqUser}`
+      : "Draw something first";
 }
 
 function setPlotFeed(message, tone = "") {
@@ -1013,33 +1017,40 @@ function formatDuration(seconds) {
 
 function handlePlotEvent(event) {
   switch (event.type) {
-    case "connecting":
-      setPlotFeed(`Connecting to ${event.url}...`);
+    case "submitting":
+      setPlotFeed(`Sending to the plot queue at ${event.url}...`);
       break;
-    case "ready":
+    case "queued":
+      plotJobId = event.id;
+      stopButton.disabled = false;
       setPlotFeed(
-        `${event.lines.toLocaleString()} lines / ${event.bytes.toLocaleString()} bytes` +
-          `${event.buffer === null ? "" : `, plotter buffer ${event.buffer}`}` +
-          ` - about ${formatDuration(event.estimateSeconds)} of transfer.`,
+        `Queued as ${event.id} - ${event.bytes.toLocaleString()} bytes, ` +
+          `at least ${formatDuration(event.estimateSeconds)} to plot.`,
       );
       break;
-    case "progress": {
-      const percent = Math.round((event.sentBytes / event.totalBytes) * 100);
-      setPlotProgress(event.sentBytes / event.totalBytes);
+    case "waiting": {
+      const ahead = event.position - 1;
+      setPlotProgress(0);
       setPlotFeed(
-        `Sent ${percent}% - line ${event.sentLines.toLocaleString()} of ${event.totalLines.toLocaleString()}`,
+        (ahead > 0 ? `${ahead} plot${ahead === 1 ? "" : "s"} ahead of yours. ` : "Next in line. ") +
+          (event.hold
+            ? "Waiting for someone at the plotter to check the paper and pens and tap Print."
+            : ""),
       );
       break;
     }
-    case "draining":
-      setPlotProgress(1);
+    case "plotting": {
+      // Elapsed against the transfer estimate, capped short of full: the pen is usually
+      // slower than the wire, so this only ever says "at least this far".
+      setPlotProgress(Math.min(0.95, event.elapsedSeconds / Math.max(1, event.estimateSeconds)));
       setPlotFeed(
-        `All commands sent - letting the last ${formatDuration(event.seconds)} drain to the machine.`,
+        event.paused
+          ? `Paused by the operator after ${formatDuration(event.elapsedSeconds)}.`
+          : `Plotting - ${formatDuration(event.elapsedSeconds)} so far ` +
+              `(at least ${formatDuration(event.estimateSeconds)} in total).`,
       );
       break;
-    case "device":
-      setPlotFeed(`Plotter: ${event.message}`);
-      break;
+    }
     case "warning":
       setStatus(event.message, true, true);
       break;
@@ -1049,19 +1060,14 @@ function handlePlotEvent(event) {
     case "done":
       setPlotProgress(1);
       setPlotFeed(
-        `Sent ${event.sentLines.toLocaleString()} lines in ${formatDuration(event.seconds)}. ` +
-          `The pen keeps moving until the plotter empties its buffer.`,
+        event.seconds === null ? "Plot finished." : `Plot finished in ${formatDuration(event.seconds)}.`,
         "done",
       );
-      setStatus("Plot sent.");
+      setStatus("Plot finished.");
       break;
     case "cancelled":
-      setPlotFeed(
-        `Stopped after ${event.sentLines.toLocaleString()} of ${event.totalLines.toLocaleString()} lines. ` +
-          `The plotter will still finish what it already buffered.`,
-        "failed",
-      );
-      setStatus("Plot stopped.", true);
+      setPlotFeed("Plot cancelled. If it had started, the pen was lifted and parked.", "failed");
+      setStatus("Plot cancelled.", true);
       break;
     case "error":
       setPlotFeed(event.message, "failed");
@@ -1076,17 +1082,21 @@ async function sendToPlotter() {
   const penCount = new Set(
     (state.hpgl.match(/SP(\d+)/g) ?? []).map((command) => command.slice(2)),
   ).size;
+  const plotName = plotNameInput.value.trim();
   const confirmed = window.confirm(
-    `Plot on the machine at ${state.plotter.url}?\n\n` +
+    `Add ${plotName ? `"${plotName}"` : "this plot"} to the queue as ${state.user.plotqUser}?\n\n` +
       `${state.hpgl.length.toLocaleString()} characters of HP-GL` +
       `${penCount > 1 ? `, ${penCount} pens` : ""}.\n` +
-      `Check the paper is loaded and the pens are in the carousel.`,
+      `It starts once someone at the plotter checks the paper and pens and taps Print.`,
   );
   if (!confirmed) return;
 
   plotting = true;
+  plotJobId = null;
   sendButton.disabled = true;
   stopButton.hidden = false;
+  // Nothing to cancel until the queue has handed back a job id.
+  stopButton.disabled = true;
   setPlotProgress(0);
   setPlotFeed("Starting...");
 
@@ -1094,10 +1104,10 @@ async function sendToPlotter() {
     const res = await fetch("/api/plot", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hpgl: state.hpgl }),
+      body: JSON.stringify({ hpgl: state.hpgl, name: plotName }),
     });
 
-    // Refusals (no plotter configured, one already running) come back as plain JSON before
+    // Refusals (no plotter configured, bad input) come back as plain JSON before
     // the event stream starts, so they need handling separately from in-band `error` events.
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -1122,6 +1132,7 @@ async function sendToPlotter() {
     setStatus(`Send failed: ${err.message}`, true, true);
   } finally {
     plotting = false;
+    plotJobId = null;
     stopButton.hidden = true;
     stopButton.disabled = false;
     updateSendButton();
@@ -1129,23 +1140,58 @@ async function sendToPlotter() {
 }
 
 async function stopPlot() {
+  if (!plotJobId) return;
   stopButton.disabled = true;
-  setPlotFeed("Stopping...");
-  // Ask the server to abort rather than dropping the fetch: it then closes the websocket
-  // itself and still sends back a `cancelled` event saying how far the plot got.
+  setPlotFeed("Cancelling...");
+  // Cancel through the server rather than dropping the fetch: dropping it would only stop us
+  // watching, and the job would stay on the queue. The open stream reports the `cancelled`.
   try {
-    await fetch("/api/plot/cancel", { method: "POST" });
+    const res = await fetch("/api/plot/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: plotJobId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+    if (data.stopped === false) setStatus("The plot had already finished.");
   } catch (err) {
     setStatus(`Could not stop: ${err.message}`, true);
     stopButton.disabled = false;
   }
 }
 
+// Slider info bubbles open to the right of their icon; nudge one left if it would run off the
+// window (the right-hand column on a narrow screen).
+function wireInfoBubbles() {
+  for (const info of document.querySelectorAll(".info")) {
+    const tip = info.querySelector(".info-tip");
+    const place = () => {
+      tip.style.transform = "";
+      const overflow = tip.getBoundingClientRect().right - (window.innerWidth - 8);
+      if (overflow > 0) tip.style.transform = `translateX(${-overflow}px)`;
+    };
+    info.addEventListener("pointerenter", place);
+    info.addEventListener("focus", place);
+  }
+}
+
 function wirePlotter() {
+  const paste = mountPasteHpgl(document.getElementById("paste-hpgl"), { queueLink: true });
+  if (state.user.name) paste.setNameHint(`Plot name (e.g. ${state.user.name.split(" ")[0]}'s plot)`);
+  plotNameInput.placeholder = state.user.name
+    ? `Plot name (e.g. ${state.user.name.split(" ")[0]}'s drawing)`
+    : "Plot name";
+  plotNameInput.title = state.user.fromBatchmate
+    ? `Shown on the plot queue under ${state.user.plotqUser}`
+    : `Shown on the plot queue under "${state.user.plotqUser}" - log in again to use your batchmate name`;
+  plotNameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") sendToPlotter();
+  });
   sendButton.addEventListener("click", sendToPlotter);
   stopButton.addEventListener("click", stopPlot);
 
-  // Closing the tab drops the request, which aborts the stream mid-plot - worth a prompt.
+  // Closing the tab doesn't cancel the plot (it's on the Pi's queue), but it does lose the
+  // only view of it and the Stop button - worth a prompt.
   window.addEventListener("beforeunload", (event) => {
     if (!plotting) return;
     event.preventDefault();

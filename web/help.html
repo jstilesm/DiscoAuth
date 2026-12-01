@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plotter Help</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Help</h1>
+      <nav class="page-tabs" aria-label="Pages">
+        <a class="page-tab" href="/">Drawing</a>
+        <a class="page-tab" href="/queue.html">Plot queue</a>
+        <a class="page-tab" href="/help.html" aria-current="page">Help</a>
+      </nav>
+    </header>
+
+    <main class="page-main help">
+      <section class="help-card" id="about">
+        <h2>Welcome to the Pen Plotter Queue</h2>
+        <p>
+          This project was developed by Jessica McDonnell (F1'26) and is stored
+          <a href="https://github.com/jstilesm/DiscoAuth" target="_blank" rel="noopener">here</a>.
+          Reach out to me on Zulip if you have any questions or interest in the project.
+        </p>
+        <p>
+          This website is built to allow Recursers to use the pen plotter through a hosted
+          service, as well as to host a variety of projects I worked on during my batch.
+        </p>
+      </section>
+
+      <section id="pieces">
+        <h2>How it fits together</h2>
+        <dl class="help-list">
+          <div id="queue">
+            <dt>The queue</dt>
+            <dd>
+              Plots you send from the <a href="/">Drawing</a> page go into a print queue running on
+              the plotter's Raspberry Pi. It plots one job at a time, in order, and holds every
+              job until someone at the plotter checks the paper and pens. You can watch your plot
+              and cancel your own on the <a href="/queue.html">Plot queue</a> page.
+            </dd>
+          </div>
+          <div id="camera">
+            <dt>The camera stream</dt>
+            <dd>
+              A camera on the Pi streams a live view of the plotter to the Plot queue page, so you
+              can watch your drawing happen from anywhere. The video goes directly from the Pi to
+              your browser, so you need to be on the RC network or Tailscale.
+            </dd>
+          </div>
+          <div id="websocket">
+            <dt>The websocket</dt>
+            <dd>
+              The first version of this site streamed drawings straight to the plotter over a
+              websocket: a small bridge on the Pi passed each line of plotter commands to the
+              plotter's serial port, at the speed the plotter could take them. Sending now goes
+              through the queue instead, which uses the same feed script on the Pi, so only one
+              plot can reach the machine at a time.
+            </dd>
+          </div>
+          <div id="plotscreen">
+            <dt>The plotscreen Pi</dt>
+            <dd>
+              The Raspberry Pi next to the plotter runs the queue and has a touchscreen. Starting,
+              pausing and reordering plots happens only on that screen, so a person checks the
+              plotter before each plot begins.
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+  </body>
+</html>

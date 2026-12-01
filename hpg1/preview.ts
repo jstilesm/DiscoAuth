@@ -4,45 +4,56 @@ import os from "node:os";
 import { execFile } from "node:child_process";
 import type { Point, Segment } from "./types.ts";
 import { BOUNDS, INK_HALO_COLOR, PEN_COLORS, UNITS_PER_MM, isLightInk } from "./bed.ts";
+import { tokenizeHpgl } from "./plotter-link.ts";
 
+/**
+ * Replays HP-GL into drawn segments. Understands the drawing subset - IN, SP, PU, PD, PA, PR -
+ * including coordinates on PU/PD (`PD1000,0;`), which the app never emits but pasted files
+ * often do. PU/PD coordinates follow the current PA/PR mode, as on the plotter. Anything else
+ * (labels, scaling, velocity...) is skipped: it either draws nothing or isn't worth previewing.
+ */
 export function commandsToSegments(hpgl: string): Segment[] {
-  const commands = hpgl
-    .split(";")
-    .map((c) => c.trim())
-    .filter(Boolean);
   let pos: Point = { x: 0, y: 0 };
   let penDown = false;
+  let relative = false;
   let currentPen = 0;
   const segments: Segment[] = [];
 
-  for (const command of commands) {
-    const initial = command.slice(0, 2);
+  for (const token of tokenizeHpgl(hpgl)) {
+    const command = token.replace(/;$/, "").trim();
+    const op = command.slice(0, 2).toUpperCase();
     const rest = command.slice(2).trim();
 
-    if (initial === "PU") {
-      penDown = false;
-      continue;
-    }
-    if (initial === "PD") {
-      penDown = true;
-      continue;
-    }
-    if (initial === "SP") {
-      currentPen = Number(rest) || 0;
-      continue;
-    }
-    if (initial !== "PA" && initial !== "PR") {
-      // IN, SC, or any other/unrecognized command - nothing to draw
-      continue;
+    switch (op) {
+      case "IN":
+        penDown = false;
+        relative = false;
+        continue;
+      case "SP":
+        currentPen = Number(rest) || 0;
+        continue;
+      case "PU":
+        penDown = false;
+        break;
+      case "PD":
+        penDown = true;
+        break;
+      case "PA":
+        relative = false;
+        break;
+      case "PR":
+        relative = true;
+        break;
+      default:
+        continue;
     }
 
-    const relative = initial === "PR";
-    const coords = rest.split(",").map(Number);
-
-    // PA/PR can carry multiple coordinate pairs plotted as a connected polyline
+    // Coordinates may be separated by commas or spaces. Several pairs plot as a polyline.
+    const coords = rest ? rest.split(/[\s,]+/).filter(Boolean).map(Number) : [];
     for (let i = 0; i + 1 < coords.length; i += 2) {
       const dx = coords[i];
       const dy = coords[i + 1];
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) break;
       const prev = { ...pos };
       pos = relative ? { x: pos.x + dx, y: pos.y + dy } : { x: dx, y: dy };
       if (penDown) {

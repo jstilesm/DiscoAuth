@@ -3,13 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Paint Plotter</title>
+    <title>Pen Plotter</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header class="topbar">
       <h1>Paint&nbsp;Plotter</h1>
-      <p class="bed-label" id="bed-label">&nbsp;</p>
+      <nav class="page-tabs" aria-label="Pages">
+        <a class="page-tab" href="/" aria-current="page">Drawing</a>
+        <a class="page-tab" href="/queue.html">Plot queue</a>
+        <a class="page-tab" href="/help.html">Help</a>
+      </nav>
     </header>
 
     <main class="layout">
@@ -53,7 +57,12 @@
             <button class="tool" data-tool="erase" aria-pressed="false">Whiteout</button>
           </div>
 
-          <div class="tool-group" id="pen-picker" role="radiogroup" aria-label="Pen"></div>
+          <div class="pen-group">
+            <div class="tool-group" id="pen-picker" role="radiogroup" aria-label="Pen"></div>
+            <p class="pen-note">
+              Numbers are the carousel slots. Colours are currently placeholders.
+            </p>
+          </div>
 
           <div class="tool-group">
             <button id="undo" title="Undo (Cmd/Ctrl+Z)">Undo</button>
@@ -72,31 +81,42 @@
 
         <div class="settings">
           <label>
-            Margin
+            <span class="setting-name">
+              Margin
+              <span class="info" tabindex="0" aria-describedby="margin-tip">i<span class="info-tip" id="margin-tip" role="tooltip">Blank border kept around the edge of the paper, in mm. Your drawing is scaled to fit inside it without being stretched.</span></span>
+            </span>
             <input type="range" id="margin" min="0" max="40" step="1" value="10" />
             <output id="margin-out">10 mm</output>
           </label>
           <label>
-            Simplify
+            <span class="setting-name">
+              Simplify
+              <span class="info" tabindex="0" aria-describedby="tolerance-tip">i<span class="info-tip" id="tolerance-tip" role="tooltip">Removes points that barely change the line. Higher means fewer points and a smaller, faster plot, but curves get more angular. Applies to freehand strokes and imported SVGs; drawn shapes stay exact.</span></span>
+            </span>
             <input type="range" id="tolerance" min="0" max="3" step="0.05" value="0.3" />
             <output id="tolerance-out">0.30 mm</output>
           </label>
           <label>
-            Smoothing
+            <span class="setting-name">
+              Smoothing
+              <span class="info" tabindex="0" aria-describedby="smooth-tip">i<span class="info-tip" id="smooth-tip" role="tooltip">Evens out hand wobble in freehand strokes by averaging each point with its neighbours. More passes give smoother lines but round off sharp corners. 0 turns it off. Shapes and imported SVGs are never smoothed.</span></span>
+            </span>
             <input type="range" id="smooth" min="0" max="5" step="1" value="1" />
             <output id="smooth-out">1 pass</output>
           </label>
-          <label class="checkbox">
-            <input type="checkbox" id="live" checked />
-            Live preview
-          </label>
           <label>
-            Hatch
+            <span class="setting-name">
+              Hatch
+              <span class="info" tabindex="0" aria-describedby="hatch-spacing-tip">i<span class="info-tip" id="hatch-spacing-tip" role="tooltip">Gap between the parallel lines the Fill tool draws, in mm. Smaller gaps give a denser, darker fill but take longer to plot. Changes the next fill, not fills already placed.</span></span>
+            </span>
             <input type="range" id="hatch-spacing" min="0.4" max="6" step="0.1" value="1.5" />
             <output id="hatch-spacing-out">1.5 mm</output>
           </label>
           <label>
-            Angle
+            <span class="setting-name">
+              Angle
+              <span class="info" tabindex="0" aria-describedby="hatch-angle-tip">i<span class="info-tip" id="hatch-angle-tip" role="tooltip">Direction of the Fill tool's lines: 0° is horizontal, 90° is vertical. Changes the next fill, not fills already placed.</span></span>
+            </span>
             <input type="range" id="hatch-angle" min="0" max="175" step="5" value="45" />
             <output id="hatch-angle-out">45&deg;</output>
           </label>
@@ -104,39 +124,55 @@
             <input type="checkbox" id="hatch-cross" />
             Cross-hatch
           </label>
-          <label
-            class="checkbox"
-            title="Packs up to 8 coordinate pairs into each PA command. Smaller files, but some plotters reject multi-point PA and will refuse the whole plot."
-          >
-            <input type="checkbox" id="batch-pa" />
-            Batch PA
-          </label>
         </div>
       </section>
 
       <section class="panel output-panel">
         <div class="output-header">
-          <div class="tabs" role="tablist">
+          <div class="tabs tool-group" role="tablist">
             <button class="tab" data-tab="preview" aria-selected="true">Plot preview</button>
             <button class="tab" data-tab="code" aria-selected="false">HP-GL</button>
+            <button class="tab" data-tab="paste" aria-selected="false">Paste HP-GL</button>
           </div>
-          <div class="tool-group">
-            <button id="generate" class="primary">Generate</button>
-            <button id="copy">Copy</button>
-            <button id="download">Download .hpgl</button>
-            <button id="send" class="send" disabled>Send to plotter</button>
+          <div class="tool-group send-group">
             <button id="stop" class="danger" hidden>Stop</button>
+            <button id="send" class="send" disabled>Send to plotter</button>
           </div>
         </div>
 
+        <label class="plot-name-row">
+          <span>Plot name</span>
+          <input
+            id="plot-name"
+            class="plot-name"
+            type="text"
+            maxlength="80"
+            placeholder="Plot name"
+            autocomplete="off"
+          />
+        </label>
+
         <div class="tab-panel" id="tab-preview">
           <div class="preview-frame" id="preview">
-            <p class="empty">Draw something, then generate a plot.</p>
+            <p class="empty">Draw something to see the plot.</p>
           </div>
         </div>
 
         <div class="tab-panel" id="tab-code" hidden>
           <pre class="code" id="code">IN;</pre>
+        </div>
+
+        <!-- Send HP-GL from elsewhere instead of the drawing. Built by paste-hpgl.js. -->
+        <div class="tab-panel" id="tab-paste" hidden>
+          <p class="help-intro">
+            Paste plotter commands (or open a .hpgl file) to send them instead of your drawing.
+          </p>
+          <div id="paste-hpgl"></div>
+        </div>
+
+        <div class="tool-group output-actions">
+          <button id="copy">Copy HP-GL</button>
+          <button id="download">Download .hpgl</button>
         </div>
 
         <dl class="stats" id="stats"></dl>

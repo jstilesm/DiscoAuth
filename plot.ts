@@ -1,52 +1,75 @@
 #!/usr/bin/env -S npx tsx
-// Sends a .hpgl file straight to the plotter, without the browser.
+// Queues a .hpgl file on the plotter Pi's print queue (plotq), without the browser.
 //
-//   PLOTTER_WS=ws://10.100.5.213:8080 npm run plot -- drawing.hpgl
+//   npm run plot -- drawing.hpgl
+//   PLOTQ_URL=http://plotpi.local:3001 PLOTQ_USER=me npm run plot -- drawing.hpgl
 //
-// Useful for re-running a downloaded plot, and for checking the link is up before drawing
-// anything: a run that reaches "Sent 0%" has already proved the Pi and the serial side work.
+// The job waits until someone at the plotter checks the paper and pens on the kiosk and taps
+// Print. Ctrl-C cancels the job (lifting and parking the pen if it has started).
 
 import fs from "node:fs";
-import { sanitizePens, streamHpgl } from "./hpg1/plotter-link.ts";
+import path from "node:path";
+import { cancelJob, plotHpgl, sanitizePens } from "./hpg1/plotter-link.ts";
 
 const file = process.argv[2];
-const url = process.env.PLOTTER_WS;
+const baseUrl = process.env.PLOTQ_URL ?? "http://plotpi.ts.batchmate.cloud:3001";
+const user = process.env.PLOTQ_USER ?? "disco";
 
-if (!file || !url) {
-  console.error("usage: PLOTTER_WS=ws://<pi-ip>:8080 npm run plot -- <file.hpgl>");
+if (!file) {
+  console.error("usage: [PLOTQ_URL=http://<pi>:3001] [PLOTQ_USER=name] npm run plot -- <file.hpgl>");
   process.exit(2);
 }
-
-const target: string = url;
 
 const { hpgl, rewritten } = sanitizePens(fs.readFileSync(file, "utf8"));
 if (rewritten > 0)
   console.error(`note: moved ${rewritten} pen selection(s) off broken carousel slots`);
 
-// Ctrl-C stops the feed; the plotter still finishes whatever it has already buffered.
-const controller = new AbortController();
+let jobId: string | null = null;
+let cancelling = false;
 process.on("SIGINT", () => {
-  console.error("\nstopping...");
-  controller.abort();
+  if (!jobId || cancelling) process.exit(130);
+  cancelling = true;
+  console.error(`\ncancelling job ${jobId}... (Ctrl-C again to stop waiting)`);
+  cancelJob(baseUrl, jobId).catch((err) => console.error(err.message));
 });
 
+let failed = false;
+
 async function main() {
-  await streamHpgl(hpgl, {
-    url: target,
-    baud: Number(process.env.PLOTTER_BAUD ?? 9600),
-    signal: controller.signal,
+  await plotHpgl(hpgl, {
+    baseUrl,
+    user,
+    name: path.basename(file!),
     onEvent: (event) => {
-      if (event.type === "progress") {
-        const percent = ((event.sentBytes / event.totalBytes) * 100).toFixed(0);
-        process.stderr.write(`\r${percent}% - line ${event.sentLines}/${event.totalLines}   `);
-        return;
+      switch (event.type) {
+        case "queued":
+          jobId = event.id;
+          console.error(`queued as ${event.id} (${event.bytes} bytes)`);
+          return;
+        case "waiting":
+          console.error(
+            event.hold
+              ? `#${event.position} in line - waiting for the operator to tap Print on the kiosk`
+              : `#${event.position} in line`,
+          );
+          return;
+        case "plotting":
+          process.stderr.write(
+            `\r${event.paused ? "paused" : "plotting"} - ${Math.round(event.elapsedSeconds)}s   `,
+          );
+          return;
+        case "error":
+          failed = true;
+          break;
       }
       process.stderr.write(`\r${JSON.stringify(event)}\n`);
     },
   });
 }
 
-main().catch((err) => {
-  console.error(`\n${err instanceof Error ? err.message : err}`);
-  process.exit(1);
-});
+main()
+  .then(() => process.exit(failed ? 1 : 0))
+  .catch((err) => {
+    console.error(`\n${err instanceof Error ? err.message : err}`);
+    process.exit(1);
+  });

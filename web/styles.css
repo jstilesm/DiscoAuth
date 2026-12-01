@@ -30,6 +30,7 @@ body {
 
 .topbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 14px;
     padding: 14px 20px;
@@ -40,6 +41,35 @@ body {
     font-size: 16px;
     margin: 0;
     letter-spacing: 0.02em;
+}
+/* Page switcher in the top bar, styled like the panel tabs (button[aria-selected]). */
+.page-tabs {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+    align-self: center;
+}
+.page-tab {
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 14px;
+    text-decoration: none;
+}
+.page-tab:hover {
+    border-color: #48505e;
+}
+.page-tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.page-tab[aria-current="page"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #10131a;
+    font-weight: 600;
 }
 .bed-label {
     margin: 0;
@@ -87,8 +117,28 @@ body {
 
 .tool-group {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     align-items: center;
+    min-width: 0;
+}
+
+/* Send sits in the output panel's top-right corner, after the tabs. */
+.send-group {
+    margin-left: auto;
+}
+.toolbar > .tool-group:last-child {
+    margin-left: auto;
+}
+
+.output-actions {
+    margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+    button {
+        padding: 5px 9px;
+    }
 }
 
 button {
@@ -124,6 +174,30 @@ button.danger:hover {
     border-color: var(--danger);
     color: var(--danger);
 }
+.plot-name-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+input.plot-name {
+    flex: 1;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 10px;
+    min-width: 0;
+}
+input.plot-name:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
 /* Distinct from .primary: this one moves a physical machine. */
 button.send {
     background: var(--go);
@@ -139,20 +213,46 @@ button:disabled {
     cursor: default;
 }
 
-/* Pen swatches - the fill is the pen's plot colour, so the row doubles as a legend. */
+/* Pen swatches - the fill is the pen's preview colour and the number is its carousel slot. */
+.pen-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.pen-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    max-width: 34em;
+}
 .pen {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border-radius: 50%;
     border: 2px solid var(--line);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+.pen.light {
+    color: #10131a;
+    text-shadow: none;
 }
 .pen[aria-pressed="true"] {
     border-color: var(--text);
     box-shadow:
         0 0 0 2px var(--bg),
         0 0 0 4px var(--text);
-    font-weight: normal;
+    /* Undo the generic pressed-button colours; the swatch keeps its ink and number colour. */
+    color: #fff;
+    font-weight: 600;
+}
+.pen.light[aria-pressed="true"] {
+    color: #10131a;
 }
 
 /* ---- canvas ---- */
@@ -203,6 +303,58 @@ button:disabled {
     align-items: center;
     gap: 8px;
 }
+.setting-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+/* Hover (or keyboard-focus) explanation bubbles on the sliders. */
+.info {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1px solid var(--muted);
+    color: var(--muted);
+    font: italic 600 10px/1 Georgia, serif;
+    cursor: help;
+    flex: none;
+}
+.info:hover,
+.info:focus-visible {
+    color: var(--text);
+    border-color: var(--text);
+    outline: none;
+}
+.info-tip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: -8px;
+    z-index: 10;
+    width: max-content;
+    max-width: min(260px, 80vw);
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #0f1116;
+    border: 1px solid var(--line);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    color: var(--text);
+    font: 12px/1.45 ui-sans-serif, -apple-system, system-ui, sans-serif;
+    white-space: normal;
+    text-align: left;
+    /* display:none (not visibility) so a hidden bubble can't widen the page on small screens. */
+    display: none;
+    pointer-events: none;
+}
+.info:hover .info-tip,
+.info:focus .info-tip {
+    display: block;
+}
+
 .settings label.checkbox {
     color: var(--text);
 }
@@ -340,4 +492,289 @@ button:disabled {
 
 .plot-feed.failed .plot-line {
     color: var(--danger);
+}
+
+/* ---- queue & help pages ---- */
+
+.page-main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 16px 20px 32px;
+    display: grid;
+    gap: 16px;
+}
+.page-main h2 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 0 0 8px;
+}
+.banner {
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+}
+.banner.held {
+    border-color: #b08a2e;
+}
+.banner.error {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+.jobs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+.job {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    min-width: 0;
+}
+.job.mine {
+    border-color: var(--accent);
+}
+.job .pos {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    width: 2ch;
+    text-align: right;
+    flex: none;
+}
+.job .what {
+    flex: 1;
+    min-width: 0;
+}
+.job .name {
+    overflow-wrap: anywhere;
+}
+.job .meta {
+    color: var(--muted);
+    font-size: 12px;
+}
+.job .meta .detail {
+    display: block;
+    color: var(--danger);
+}
+.tag {
+    flex: none;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    color: var(--muted);
+}
+.tag.done {
+    color: var(--go);
+}
+.tag.failed,
+.tag.cancelled {
+    color: var(--danger);
+}
+.tag.plotting {
+    color: var(--accent);
+}
+.none {
+    color: var(--muted);
+    margin: 0;
+}
+
+.page-main a {
+    color: var(--accent);
+}
+
+/* Live camera (the Pi's MediaMTX player, proxied at /cam). */
+.camera-frame {
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+.camera-frame iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+.camera-note {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* "What you can do from here" - the queue is run from the plotter's touchscreen only. */
+.notice {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid #b08a2e;
+}
+.notice h2 {
+    color: #e0b552;
+}
+.notice ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 6px;
+}
+.notice p {
+    margin: 10px 0 0;
+    font-size: 13px;
+}
+
+/* ---- help page ---- */
+
+.help-toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.help-toc a {
+    font-size: 13px;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+}
+.help-toc a:hover {
+    border-color: var(--accent);
+}
+.help section {
+    scroll-margin-top: 16px;
+}
+.help .notice {
+    margin-bottom: 8px;
+}
+.help-intro {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.help-card {
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--line);
+}
+.help-card p {
+    margin: 0;
+}
+.help-card p + p {
+    margin-top: 8px;
+}
+.help-list {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+.help-list > div,
+.help-list > li {
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--line);
+}
+.help-list dt {
+    font-weight: 600;
+}
+.help-list dd {
+    margin: 2px 0 0;
+    color: var(--muted);
+}
+.help-list.steps {
+    list-style: none;
+    counter-reset: step;
+}
+.help-list.steps > li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 42px;
+}
+.help-list.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: 14px;
+    width: 2ch;
+    text-align: right;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The welcome card on the help page reads as a title, not a section label. */
+.help-card > h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+}
+
+/* ---- paste HP-GL (Drawing page tab and Plot queue page) ---- */
+
+.paste-hpgl {
+    display: grid;
+    gap: 10px;
+}
+.paste-hpgl .plot-name-row {
+    margin-bottom: 0;
+}
+.paste-input {
+    width: 100%;
+    min-height: 120px;
+    resize: vertical;
+    background: #0f1116;
+    color: #b9c6d8;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font:
+        12px/1.6 ui-monospace,
+        SFMono-Regular,
+        "SF Mono",
+        Menlo,
+        monospace;
+}
+.paste-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+.paste-info {
+    margin: 0;
+    min-height: 1.2em;
+    color: var(--muted);
+    font-size: 12px;
+}
+.paste-info.warn {
+    color: #e0b552;
+}
+.paste-info.error {
+    color: var(--danger);
+}
+.paste-info.done {
+    color: var(--go);
+}
+.paste-send {
+    justify-content: flex-end;
+}
+
+/* On the Drawing page's Paste tab, the drawing's own send controls step aside. */
+.output-panel.pasting .send-group,
+.output-panel.pasting > .plot-name-row,
+.output-panel.pasting .output-actions,
+.output-panel.pasting .stats {
+    display: none;
 }

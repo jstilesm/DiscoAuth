@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plot Queue</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Plot&nbsp;Queue</h1>
+      <p class="bed-label" id="updated">&nbsp;</p>
+      <nav class="page-tabs" aria-label="Pages">
+        <a class="page-tab" href="/">Drawing</a>
+        <a class="page-tab" href="/queue.html" aria-current="page">Plot queue</a>
+        <a class="page-tab" href="/help.html">Help</a>
+      </nav>
+    </header>
+
+    <main class="page-main">
+      <section>
+        <h2>Live camera</h2>
+        <!-- The Pi's MediaMTX WebRTC player, proxied at /cam by server.ts. -->
+        <div class="camera-frame">
+          <iframe
+            src="/cam/?controls=false&amp;muted=true&amp;autoplay=true"
+            title="Live camera view of the pen plotter"
+            allow="autoplay; fullscreen"
+            loading="lazy"
+          ></iframe>
+        </div>
+        <p class="camera-note">
+          Black or stuck on loading? The video goes directly between your browser and the Pi, so
+          you need to be on the RC network or Tailscale.
+          <a href="/cam/" target="_blank" rel="noopener">Open the camera in its own tab</a>
+        </p>
+      </section>
+
+      <!-- Only shown when the queue can't be reached or a cancel fails. -->
+      <div class="banner error" id="banner" role="status" hidden></div>
+
+      <section class="notice" aria-labelledby="rules-heading">
+        <h2 id="rules-heading">What you can do from here</h2>
+        <ul>
+          <li><strong>You can</strong> send plots to the queue, watch them here, and cancel your own.</li>
+          <li>
+            <strong>You can't</strong> run the queue from this site. Starting a plot, pausing,
+            reordering and holding the queue happen only on the
+            <strong>touchscreen at the pen plotter</strong>, so that someone checks the paper and
+            pens before every plot.
+          </li>
+        </ul>
+        <p><a href="/help.html#queue">More about how the queue works</a></p>
+      </section>
+
+      <section>
+        <h2>Now plotting</h2>
+        <ul class="jobs" id="active"></ul>
+      </section>
+
+      <section>
+        <h2>Up next</h2>
+        <ul class="jobs" id="pending"></ul>
+      </section>
+
+      <section>
+        <h2>Recently finished</h2>
+        <ul class="jobs" id="recent"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="/queue.js"></script>
+  </body>
+</html>

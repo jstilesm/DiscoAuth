@@ -24,7 +24,7 @@ export interface PenInk {
 export const PEN_INKS: Record<number, PenInk> = {
   4: { name: "black", color: "#1b1b1b" },
   5: { name: "green", color: "#2f9e44" },
-  6: { name: "pink", color: "#e64980" },
+  6: { name: "blue", color: "#0000FF" },
   7: { name: "red", color: "#e03131" },
   8: { name: "white", color: "#ffffff" },
 };

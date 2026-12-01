@@ -9,8 +9,15 @@ import fastifySession from "@fastify/session";
 import fastifyStatic from "@fastify/static";
 
 import { canvasToHpgl, type CanvasStroke } from "./hpg1/canvas.ts";
-import { hpglToSvg } from "./hpg1/preview.ts";
-import { sanitizePens, streamHpgl, type PlotEvent } from "./hpg1/plotter-link.ts";
+import { commandsToSegments, hpglToSvg } from "./hpg1/preview.ts";
+import {
+  cancelJob,
+  describeFailure,
+  getQueue,
+  plotHpgl,
+  sanitizePens,
+  type PlotEvent,
+} from "./hpg1/plotter-link.ts";
 import {
   AVAILABLE_PENS,
   BED_MM,
@@ -23,6 +30,7 @@ import {
   resolvePen,
 } from "./hpg1/bed.ts";
 import { proxyAgent } from "./dispatcher.ts";
+import { fetchBatchmateUser, type BatchmateUser } from "./batchmate.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -31,24 +39,47 @@ declare module "fastify" {
   interface Session {
     authenticated?: boolean;
     accessToken?: string;
+    /** From batchmate's userinfo. null = looked up and unavailable; undefined = not yet. */
+    user?: BatchmateUser | null;
   }
 }
 
-// The Pi bridging websocketd to /dev/ttyUSB0. Its address changes with DHCP, so it is an env
-// var rather than a constant:  PLOTTER_WS="ws://$(plotnet ip | awk '{print $1}'):8080" npm run web
-const PLOTTER_WS = process.env.PLOTTER_WS ?? "";
-const PLOTTER_BAUD = Number(process.env.PLOTTER_BAUD ?? 9600);
+// plotq, the print queue on the plotter Pi (systemd unit `plotq`, port 3001). Reached over
+// Tailscale by default, like the camera below; on the RC LAN http://plotpi.local:3001 also works.
+const PLOTQ_URL = process.env.PLOTQ_URL ?? "http://plotpi.ts.batchmate.cloud:3001";
+// The job owner on the kiosk when we can't get the person's batchmate username.
+// plotq allows only [A-Za-z0-9_-].
+const PLOTQ_USER = process.env.PLOTQ_USER ?? "disco";
+
+const MAX_PLOT_NAME = 80;
+// plotq refuses request bodies over 5 MB.
+const MAX_PASTED_HPGL_BYTES = 5 * 1024 * 1024 - 1024;
 
 // Freehand strokes are verbose. 8MB is generous for a full page of drawing while still
 // refusing to buffer an unbounded request body.
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 /**
- * The plotter is one physical machine, so exactly one plot may be in flight at a time.
- * Interleaving two drawings' commands would not fail loudly - it would just draw garbage - so
- * the second request is refused rather than queued.
+ * Jobs this server put on the queue, and the plotq user who sent each. plotq has no auth, so
+ * this is what stops /api/plot/cancel from being a way to cancel other people's plots. plotq
+ * itself guarantees only one job plots at a time, so there's no need to refuse a second send.
  */
-let activePlot: { controller: AbortController; startedAt: number } | null = null;
+const ourJobs = new Map<string, string>();
+
+function plotqUserFor(session: { user?: BatchmateUser | null }): string {
+  return session.user?.plotqUser ?? PLOTQ_USER;
+}
+
+/**
+ * Whether the logged-in person sent this job. Jobs sent since this server started are known for
+ * sure. Older ones are matched on plotq's owner field - but only for a real batchmate username,
+ * since everyone without one shares the PLOTQ_USER fallback.
+ */
+function isMine(job: { id: string; user: string }, plotqUser: string): boolean {
+  const sender = ourJobs.get(job.id);
+  if (sender !== undefined) return sender === plotqUser;
+  return plotqUser !== PLOTQ_USER && job.user === plotqUser;
+}
 
 const fastify = Fastify({
   logger: true,
@@ -68,7 +99,8 @@ fastify.register(fastifySession, {
 
 fastify.register(fastifyOauth2, {
   name: "batchmateOAuth2",
-  scope: [],
+  // openid + profile let us read who logged in (see batchmate.ts), to name their plot-queue jobs.
+  scope: ["openid", "profile"],
   credentials: {
     client: {
       id: process.env.OAUTH_ID!,
@@ -97,6 +129,7 @@ fastify.get("/login/callback", async function (request, reply) {
   await request.session.regenerate();
   request.session.authenticated = true;
   request.session.accessToken = token.access_token;
+  request.session.user = await fetchBatchmateUser(token.access_token, request.log);
 
   // if later need to refresh the token this can be used
   // const { token: newToken } = await this.getNewAccessTokenUsingRefreshToken(token)
@@ -109,6 +142,10 @@ fastify.register(function authedAPIScope(instance) {
   instance.addHook("preHandler", async (request, reply) => {
     if (!request.session.authenticated) {
         return reply.code(401).send({ error: "Unauthorized" });
+    }
+    // Sessions from before the app asked for a profile: try once, remember the answer.
+    if (request.session.user === undefined && request.session.accessToken) {
+      request.session.user = await fetchBatchmateUser(request.session.accessToken, request.log);
     }
   });
 
@@ -124,19 +161,92 @@ fastify.register(function authedAPIScope(instance) {
       haloColor: INK_HALO_COLOR,
       availablePens: AVAILABLE_PENS,
       defaultPen: DEFAULT_PEN,
-      plotter: { url: PLOTTER_WS, configured: PLOTTER_WS.length > 0 },
+      plotter: { url: PLOTQ_URL, configured: PLOTQ_URL.length > 0 },
+      user: {
+        name: request.session.user?.name ?? null,
+        plotqUser: plotqUserFor(request.session),
+        fromBatchmate: Boolean(request.session.user),
+      },
     });
   });
 
   instance.post("/api/plot", async function (request, reply) {
     reply.hijack();
-    await handlePlotRequest((request.body ?? {}) as any, reply.raw);
+    await handlePlotRequest((request.body ?? {}) as any, plotqUserFor(request.session), reply.raw);
+  });
+
+  // A read-only view of plotq's queue for /queue.html. Deliberately not a proxy of plotq itself:
+  // that would hand every logged-in user the operator controls (hold/release/pause/reorder),
+  // and releasing the queue remotely skips the paper-and-pen check at the plotter.
+  instance.get("/api/queue", async function (request, reply) {
+    try {
+      const queue = await getQueue(PLOTQ_URL);
+      const me = plotqUserFor(request.session);
+      const job = (j: { id: string; name: string; user: string }) => ({
+        id: j.id,
+        name: j.name,
+        user: j.user,
+        mine: isMine(j, me),
+      });
+      return reply.send({
+        hold: queue.hold,
+        active: queue.active ? { ...job(queue.active), paused: Boolean(queue.active.paused) } : null,
+        pending: queue.pending.map(job),
+        recent: queue.recent.map((j) => ({
+          ...job(j),
+          state: j.state,
+          finished: j.finished,
+          message:
+            j.state === "failed" ? describeFailure(j.reason, j.exitCode) : null,
+        })),
+      });
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   instance.post("/api/plot/cancel", async function (request, reply) {
-    const running = activePlot !== null;
-    activePlot?.controller.abort();
-    reply.send({ stopped: running });
+    const id = (request.body as { id?: unknown } | undefined)?.id;
+    if (typeof id !== "string") {
+      return reply.code(400).send({ error: "`id` must be a string" });
+    }
+    try {
+      const me = plotqUserFor(request.session);
+      let mine = ourJobs.has(id) ? ourJobs.get(id) === me : false;
+      if (!ourJobs.has(id)) {
+        // Sent before this server started: check the owner on the queue itself.
+        const queue = await getQueue(PLOTQ_URL);
+        const job = [queue.active, ...queue.pending].find((j) => j?.id === id);
+        mine = job ? isMine(job, me) : false;
+      }
+      if (!mine) return reply.code(404).send({ error: "No plot of yours with that id." });
+      // The /api/plot stream for this job is still polling, and reports the `cancelled` itself.
+      return reply.send({ stopped: await cancelJob(PLOTQ_URL, id) });
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  // Preview for HP-GL a person pasted or opened from a file. Shows the pen-sanitised version,
+  // since that is what /api/plot will actually send.
+  instance.post("/api/hpgl/preview", async function (request, reply) {
+    const raw = (request.body as { hpgl?: unknown } | undefined)?.hpgl;
+    if (typeof raw !== "string" || raw.trim().length === 0) {
+      return reply.code(400).send({ error: "Paste some HP-GL first." });
+    }
+    if (Buffer.byteLength(raw) > MAX_PASTED_HPGL_BYTES) {
+      return reply.code(413).send({ error: "That's more than the queue's 5 MB limit." });
+    }
+    const { hpgl, rewritten } = sanitizePens(raw);
+    const segments = commandsToSegments(hpgl);
+    const pens = [...new Set(segments.map((s) => s.pen))].sort((a, b) => a - b);
+    return reply.send({
+      svg: hpglToSvg(hpgl, { showBounds: true }),
+      segments: segments.length,
+      pens,
+      rewritten,
+      characters: hpgl.length,
+    });
   });
 
   instance.post("/api/hpgl", async function (request, reply) {
@@ -173,35 +283,38 @@ fastify.listen({ host: "0.0.0.0", port: 3000 }, function (err, address) {
 });
 
 /**
- * Streams a plot to the machine, reporting back as newline-delimited JSON.
+ * Puts a plot on the Pi's queue and reports on it as newline-delimited JSON until it ends.
  *
  * NDJSON rather than SSE because the browser needs to POST the plot up front, which EventSource
  * cannot do; `fetch` + a stream reader handles both halves in one request.
  */
 async function handlePlotRequest(
-  body: { hpgl?: unknown },
+  body: { hpgl?: unknown; name?: unknown },
+  plotqUser: string,
   res: http.ServerResponse,
 ): Promise<void> {
   if (typeof body.hpgl !== "string" || body.hpgl.trim().length === 0) {
     sendJson(res, 400, { error: "`hpgl` must be a non-empty string" });
     return;
   }
-  if (!PLOTTER_WS) {
+  if (!PLOTQ_URL) {
     sendJson(res, 503, {
-      error: "No plotter configured. Start the server with PLOTTER_WS=ws://<pi-ip>:8080.",
-    });
-    return;
-  }
-  if (activePlot) {
-    sendJson(res, 409, {
-      error: `A plot has been running for ${Math.round((Date.now() - activePlot.startedAt) / 1000)}s. Stop it first.`,
+      error: "No plotter configured. Start the server with PLOTQ_URL=http://<pi>:3001.",
     });
     return;
   }
 
+  // Free text on the kiosk (plotq slugifies it for its own file names); just keep it tidy.
+  const requestedName =
+    typeof body.name === "string"
+      ? body.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_PLOT_NAME)
+      : "";
+  const name =
+    requestedName ||
+    `paint-plotter-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.hpgl`;
+
   const { hpgl, rewritten } = sanitizePens(body.hpgl);
   const controller = new AbortController();
-  activePlot = { controller, startedAt: Date.now() };
 
   res.writeHead(200, {
     "Content-Type": "application/x-ndjson; charset=utf-8",
@@ -210,11 +323,12 @@ async function handlePlotRequest(
   });
 
   const send = (event: PlotEvent) => {
+    if (event.type === "queued") ourJobs.set(event.id, plotqUser);
     if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`);
   };
 
-  // The browser navigating away or hitting Stop drops the request; that has to abort the
-  // stream too, or the plotter would keep drawing with nobody watching.
+  // The browser going away only stops us watching. The job stays on the queue: an operator at
+  // the plotter has to approve it before it starts, and can cancel it from the kiosk.
   res.on("close", () => controller.abort());
 
   if (rewritten > 0) {
@@ -225,16 +339,16 @@ async function handlePlotRequest(
   }
 
   try {
-    await streamHpgl(hpgl, {
-      url: PLOTTER_WS,
-      baud: PLOTTER_BAUD,
+    await plotHpgl(hpgl, {
+      baseUrl: PLOTQ_URL,
+      user: plotqUser,
+      name,
       signal: controller.signal,
       onEvent: send,
     });
   } catch (err) {
     send({ type: "error", message: err instanceof Error ? err.message : String(err) });
   } finally {
-    activePlot = null;
     res.end();
   }
 }
@@ -247,7 +361,6 @@ interface HpglRequest {
   toleranceMM?: number;
   smoothPasses?: number;
   defaultPen?: number;
-  maxPointsPerCommand?: number;
 }
 
 function handleHpglRequest(body: HpglRequest, res: http.ServerResponse): void {
@@ -291,9 +404,6 @@ function handleHpglRequest(body: HpglRequest, res: http.ServerResponse): void {
     toleranceMM: Number.isFinite(body.toleranceMM) ? body.toleranceMM : undefined,
     smoothPasses: Number.isFinite(body.smoothPasses) ? body.smoothPasses : undefined,
     defaultPen: Number.isFinite(body.defaultPen) ? body.defaultPen : undefined,
-    maxPointsPerCommand: Number.isFinite(body.maxPointsPerCommand)
-      ? Math.max(1, Math.min(64, Math.round(body.maxPointsPerCommand!)))
-      : undefined,
   });
 
   // Round-trip the HPGL back through the interpreter rather than drawing the SVG from the
