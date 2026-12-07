@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pen Plotter</title>
+    <link rel="stylesheet" href="https://unpkg.com/98.css@0.1.21/dist/98.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Paint&nbsp;Plotter</h1>
+      <nav class="page-tabs" aria-label="Pages">
+        <a class="page-tab" href="/">Home</a>
+        <a class="page-tab" href="/draw.html" aria-current="page">Drawing</a>
+        <a class="page-tab" href="/queue.html">Plot queue</a>
+        <a class="page-tab" href="/help.html">Help</a>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <section class="panel draw-panel">
+        <div class="toolbar">
+          <div class="tool-group" role="radiogroup" aria-label="Tool">
+            <button class="tool" data-tool="pen" aria-pressed="true">Draw</button>
+            <button
+              class="tool"
+              data-tool="line"
+              aria-pressed="false"
+              title="Straight line. Hold Shift to snap to 45&deg;."
+            >
+              Line
+            </button>
+            <button
+              class="tool"
+              data-tool="rect"
+              aria-pressed="false"
+              title="Rectangle. Hold Shift for a square."
+            >
+              Rect
+            </button>
+            <button
+              class="tool"
+              data-tool="triangle"
+              aria-pressed="false"
+              title="Triangle. Hold Shift for equilateral."
+            >
+              Triangle
+            </button>
+            <button
+              class="tool"
+              data-tool="ellipse"
+              aria-pressed="false"
+              title="Ellipse. Hold Shift for a circle."
+            >
+              Ellipse
+            </button>
+            <button class="tool" data-tool="fill" aria-pressed="false">Fill</button>
+            <button class="tool" data-tool="erase" aria-pressed="false">Whiteout</button>
+          </div>
+
+          <div class="pen-group">
+            <div class="tool-group" id="pen-picker" role="radiogroup" aria-label="Pen"></div>
+            <p class="pen-note">
+              Numbers are the carousel slots. Colours are currently placeholders.
+            </p>
+          </div>
+
+          <div class="tool-group">
+            <button id="undo" title="Undo (Cmd/Ctrl+Z)">Undo</button>
+            <button id="redo" title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
+            <button id="import-svg" title="Import an SVG file, or drop one onto the canvas">
+              Import SVG
+            </button>
+            <button id="clear" class="danger">Clear</button>
+            <input type="file" id="svg-file" accept=".svg,image/svg+xml" hidden />
+          </div>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="canvas" aria-label="Drawing surface"></canvas>
+        </div>
+
+        <div class="settings">
+          <label>
+            <span class="setting-name">
+              Margin
+              <span class="info" tabindex="0" aria-describedby="margin-tip">i<span class="info-tip" id="margin-tip" role="tooltip">Blank border kept around the edge of the paper, in mm. Your drawing is scaled to fit inside it without being stretched.</span></span>
+            </span>
+            <input type="range" id="margin" min="0" max="40" step="1" value="10" />
+            <output id="margin-out">10 mm</output>
+          </label>
+          <label>
+            <span class="setting-name">
+              Simplify
+              <span class="info" tabindex="0" aria-describedby="tolerance-tip">i<span class="info-tip" id="tolerance-tip" role="tooltip">Removes points that barely change the line. Higher means fewer points and a smaller, faster plot, but curves get more angular. Applies to freehand strokes and imported SVGs; drawn shapes stay exact.</span></span>
+            </span>
+            <input type="range" id="tolerance" min="0" max="3" step="0.05" value="0.3" />
+            <output id="tolerance-out">0.30 mm</output>
+          </label>
+          <label>
+            <span class="setting-name">
+              Smoothing
+              <span class="info" tabindex="0" aria-describedby="smooth-tip">i<span class="info-tip" id="smooth-tip" role="tooltip">Evens out hand wobble in freehand strokes by averaging each point with its neighbours. More passes give smoother lines but round off sharp corners. 0 turns it off. Shapes and imported SVGs are never smoothed.</span></span>
+            </span>
+            <input type="range" id="smooth" min="0" max="5" step="1" value="1" />
+            <output id="smooth-out">1 pass</output>
+          </label>
+          <label>
+            <span class="setting-name">
+              Hatch
+              <span class="info" tabindex="0" aria-describedby="hatch-spacing-tip">i<span class="info-tip" id="hatch-spacing-tip" role="tooltip">Gap between the parallel lines the Fill tool draws, in mm. Smaller gaps give a denser, darker fill but take longer to plot. Changes the next fill, not fills already placed.</span></span>
+            </span>
+            <input type="range" id="hatch-spacing" min="0.4" max="6" step="0.1" value="1.5" />
+            <output id="hatch-spacing-out">1.5 mm</output>
+          </label>
+          <label>
+            <span class="setting-name">
+              Angle
+              <span class="info" tabindex="0" aria-describedby="hatch-angle-tip">i<span class="info-tip" id="hatch-angle-tip" role="tooltip">Direction of the Fill tool's lines: 0° is horizontal, 90° is vertical. Changes the next fill, not fills already placed.</span></span>
+            </span>
+            <input type="range" id="hatch-angle" min="0" max="175" step="5" value="45" />
+            <output id="hatch-angle-out">45&deg;</output>
+          </label>
+          <div class="checkbox">
+            <input type="checkbox" id="hatch-cross" />
+            <label for="hatch-cross">Cross-hatch</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel output-panel">
+        <div class="output-header">
+          <div class="tabs tool-group" role="tablist">
+            <button class="tab" data-tab="preview" aria-selected="true">Plot preview</button>
+            <button class="tab" data-tab="code" aria-selected="false">HP-GL</button>
+            <button class="tab" data-tab="paste" aria-selected="false">Paste HP-GL</button>
+          </div>
+          <div class="tool-group send-group">
+            <button id="stop" class="danger" hidden>Stop</button>
+            <button id="send" class="send" disabled>Send to plotter</button>
+          </div>
+        </div>
+
+        <label class="plot-name-row">
+          <span>Plot name</span>
+          <input
+            id="plot-name"
+            class="plot-name"
+            type="text"
+            maxlength="80"
+            placeholder="Plot name"
+            autocomplete="off"
+          />
+        </label>
+
+        <div class="tab-panel" id="tab-preview">
+          <div class="preview-frame" id="preview">
+            <p class="empty">Draw something to see the plot.</p>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-code" hidden>
+          <pre class="code" id="code">IN;</pre>
+        </div>
+
+        <!-- Send HP-GL from elsewhere instead of the drawing. Built by paste-hpgl.js. -->
+        <div class="tab-panel" id="tab-paste" hidden>
+          <p class="help-intro">
+            Paste plotter commands (or open a .hpgl file) to send them instead of your drawing.
+          </p>
+          <div id="paste-hpgl"></div>
+        </div>
+
+        <div class="tool-group output-actions">
+          <button id="copy">Copy HP-GL</button>
+          <button id="download">Download .hpgl</button>
+        </div>
+
+        <dl class="stats" id="stats"></dl>
+
+        <div class="plot-feed" id="plot-feed" hidden>
+          <div class="plot-bar"><span id="plot-bar-fill"></span></div>
+          <p class="plot-line" id="plot-line">&nbsp;</p>
+        </div>
+
+        <p class="status" id="status" role="status">&nbsp;</p>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

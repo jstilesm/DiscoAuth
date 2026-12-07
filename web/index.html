@@ -4,188 +4,194 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pen Plotter</title>
+    <link rel="stylesheet" href="https://unpkg.com/98.css@0.1.21/dist/98.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header class="topbar">
-      <h1>Paint&nbsp;Plotter</h1>
+      <h1>Pen&nbsp;Plotter</h1>
       <nav class="page-tabs" aria-label="Pages">
-        <a class="page-tab" href="/" aria-current="page">Drawing</a>
+        <a class="page-tab" href="/" aria-current="page">Home</a>
+        <a class="page-tab" href="/draw.html">Drawing</a>
         <a class="page-tab" href="/queue.html">Plot queue</a>
         <a class="page-tab" href="/help.html">Help</a>
       </nav>
     </header>
 
-    <main class="layout">
-      <section class="panel draw-panel">
-        <div class="toolbar">
-          <div class="tool-group" role="radiogroup" aria-label="Tool">
-            <button class="tool" data-tool="pen" aria-pressed="true">Draw</button>
-            <button
-              class="tool"
-              data-tool="line"
-              aria-pressed="false"
-              title="Straight line. Hold Shift to snap to 45&deg;."
-            >
-              Line
-            </button>
-            <button
-              class="tool"
-              data-tool="rect"
-              aria-pressed="false"
-              title="Rectangle. Hold Shift for a square."
-            >
-              Rect
-            </button>
-            <button
-              class="tool"
-              data-tool="triangle"
-              aria-pressed="false"
-              title="Triangle. Hold Shift for equilateral."
-            >
-              Triangle
-            </button>
-            <button
-              class="tool"
-              data-tool="ellipse"
-              aria-pressed="false"
-              title="Ellipse. Hold Shift for a circle."
-            >
-              Ellipse
-            </button>
-            <button class="tool" data-tool="fill" aria-pressed="false">Fill</button>
-            <button class="tool" data-tool="erase" aria-pressed="false">Whiteout</button>
-          </div>
+    <main class="page-main home">
+      <section class="home-hero">
+        <p class="home-title">Pen Plotter Guide</p>
+        <p class="help-intro">
+          Welcome Recursers. Below is a basic guide on how to use the Pen Plotter as well as some applications that use the plotter.
+          If you have any questions or want your application added here please reach out to Jessica McDonnell (F1'26) 
+        </p>
+      </section>
 
-          <div class="pen-group">
-            <div class="tool-group" id="pen-picker" role="radiogroup" aria-label="Pen"></div>
-            <p class="pen-note">
-              Numbers are the carousel slots. Colours are currently placeholders.
+      <!-- ---- Machine guides ---- -->
+
+      <section id="guides">
+        <h2>Using the machine</h2>
+
+        <div class="tool-group guide-tabs" role="tablist" aria-label="Guides">
+          <button role="tab" id="tab-loading-the-machine" aria-controls="loading-the-machine" aria-selected="true">Loading paper</button>
+          <button role="tab" id="tab-the-buttons" aria-controls="the-buttons" aria-selected="false" tabindex="-1">The buttons</button>
+          <button role="tab" id="tab-loading-the-turnstile" aria-controls="loading-the-turnstile" aria-selected="false" tabindex="-1">Loading pens</button>
+        </div>
+
+        <article class="guide guide-media" id="loading-the-machine" role="tabpanel" aria-labelledby="tab-loading-the-machine">
+          <video class="guide-video" controls preload="metadata" playsinline>
+            <source src="/media/loading-paper.mp4" type="video/mp4" />
+            Your browser can't play this video.
+          </video>
+          <div class="guide-text">
+          <p class="help-intro">
+            Before any plot runs, the paper has to be loaded straight and gripped evenly. A sheet
+            that's even slightly skewed will drift over a long plot.
+          </p>
+          <ol class="help-list steps">
+            <li>
+              <strong>Power on and wait for ready.</strong> Flip the power switch and let the
+              carriage finish its startup pass. Don't load paper while it's still moving.
+              <!-- VERIFY: confirm the exact ready indicator on this machine. -->
+            </li>
+            <li>
+              <strong>Raise the paper lever.</strong> Press the load paper button to release the grit
+              wheels so a sheet can slide in freely.
+            </li>
+            <li>
+              <strong>Slide the sheet in and align it.</strong> Feed the paper under the wheels and
+              push the edge against the white alignment mark so the sheet sits square.
+              <!-- VERIFY: note which edge is the reference edge on this unit. -->
+            </li>
+            <li>
+              <strong>Lower the lever to grip.</strong> Press the load paper button to let the wheels 
+              grab the sheet.
+            </li>
+          </ol>
+          </div>
+        </article>
+
+        <article class="guide" id="the-buttons" role="tabpanel" aria-labelledby="tab-the-buttons" hidden>
+          <p class="help-intro">
+            The front panel looks busy, but day to day you only touch a few keys. Remote plots are
+            driven from the Pi; these buttons are for the in-person setup.
+          </p>
+          <a href="/media/buttons-front-panel.png" target="_blank" rel="noopener">
+            <img
+              class="guide-image"
+              src="/media/buttons-front-panel.png"
+              alt="Labeled diagram of the HP ColorPro front panel buttons"
+              width="1568"
+              height="683"
+              loading="lazy"
+            />
+          </a>
+        </article>
+
+        <article class="guide guide-media" id="loading-the-turnstile" role="tabpanel" aria-labelledby="tab-loading-the-turnstile" hidden>
+          <video class="guide-video" controls preload="metadata" playsinline>
+            <source src="/media/loading-pen.mp4" type="video/mp4" />
+            Your browser can't play this video.
+          </video>
+          <div class="guide-text">
+          <p class="help-intro">
+            The ColorPro holds its pens in a rotating carousel (the turnstile). Each slot maps to a
+            pen number that plot files ask for, so loading order matters. Seat each pen fully or it
+            will skip or smear.
+          </p>
+          <div class="guide-note" role="note">
+            <p>
+              <strong>Note:</strong> The carousel is broken: slots 1&ndash;3 don't hold pens, so
+              plots use slots 4&ndash;8.
+            </p>
+            <p class="notice-aside">
+              Maybe some future Recurser will 3D print or source a new carousel and bring all eight
+              slots back. &#x1F60F;
             </p>
           </div>
-
-          <div class="tool-group">
-            <button id="undo" title="Undo (Cmd/Ctrl+Z)">Undo</button>
-            <button id="redo" title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
-            <button id="import-svg" title="Import an SVG file, or drop one onto the canvas">
-              Import SVG
-            </button>
-            <button id="clear" class="danger">Clear</button>
-            <input type="file" id="svg-file" accept=".svg,image/svg+xml" hidden />
+          <div class="notice">
+            <h2>Pen map</h2>
+            <p>
+              The drawing application expects:
+              <strong>4</strong> black, <strong>5</strong> green, <strong>6</strong> blue,
+              <strong>7</strong> red, <strong>8</strong> white.
+            </p>
           </div>
-        </div>
+          <ol class="help-list steps">
+            <li>
+              <strong>Note your pen map.</strong> Plot files call pens by number, not color, so
+              check which color belongs in which slot before you start.
+            </li>
+            <li>
+              <strong>Rotate the carousel to an open slot.</strong> Advance the turnstile so an
+              empty slot faces you.
+              <!-- VERIFY: whether this is done by hand or via a panel/command step. -->
+            </li>
+            <li>
+              <strong>Uncap and seat the pen.</strong> Remove the cap, line the pen up with the
+              slot, and press until it clicks fully home. A pen that isn't seated will draw faint
+              or skip.
+            </li>
+            <li>
+              <strong>Repeat in order.</strong> Work around the carousel loading each pen into its
+              slot. Keep the caps nearby.
+            </li>
+            <li>
+              <strong>Test a quick line per pen.</strong> Run a short test plot to confirm every pen
+              flows before committing to a long drawing.
+            </li>
+            <li>
+              <strong>Re-cap when finished.</strong> Pens dry out fast uncapped. Cap every pen as
+              soon as the plot is done so the next person finds them usable.
+            </li>
+          </ol>
+          </div>
+        </article>
+      </section>
 
-        <div class="canvas-frame">
-          <canvas id="canvas" aria-label="Drawing surface"></canvas>
-        </div>
+      <!-- ---- Reference ---- -->
 
-        <div class="settings">
-          <label>
-            <span class="setting-name">
-              Margin
-              <span class="info" tabindex="0" aria-describedby="margin-tip">i<span class="info-tip" id="margin-tip" role="tooltip">Blank border kept around the edge of the paper, in mm. Your drawing is scaled to fit inside it without being stretched.</span></span>
+      <section id="reference">
+        <h2>Reference</h2>
+        <div class="app-grid">
+          <a class="app-card" href="https://plot.recurse.com/static/doc/index.html" target="_blank" rel="noopener">
+            <span class="app-name">HP ColorPro programming manual</span>
+            <span class="app-desc">
+              The full HP 7440A manual: HP-GL instructions, pen control, labeling, and error
+              messages.
             </span>
-            <input type="range" id="margin" min="0" max="40" step="1" value="10" />
-            <output id="margin-out">10 mm</output>
-          </label>
-          <label>
-            <span class="setting-name">
-              Simplify
-              <span class="info" tabindex="0" aria-describedby="tolerance-tip">i<span class="info-tip" id="tolerance-tip" role="tooltip">Removes points that barely change the line. Higher means fewer points and a smaller, faster plot, but curves get more angular. Applies to freehand strokes and imported SVGs; drawn shapes stay exact.</span></span>
-            </span>
-            <input type="range" id="tolerance" min="0" max="3" step="0.05" value="0.3" />
-            <output id="tolerance-out">0.30 mm</output>
-          </label>
-          <label>
-            <span class="setting-name">
-              Smoothing
-              <span class="info" tabindex="0" aria-describedby="smooth-tip">i<span class="info-tip" id="smooth-tip" role="tooltip">Evens out hand wobble in freehand strokes by averaging each point with its neighbours. More passes give smoother lines but round off sharp corners. 0 turns it off. Shapes and imported SVGs are never smoothed.</span></span>
-            </span>
-            <input type="range" id="smooth" min="0" max="5" step="1" value="1" />
-            <output id="smooth-out">1 pass</output>
-          </label>
-          <label>
-            <span class="setting-name">
-              Hatch
-              <span class="info" tabindex="0" aria-describedby="hatch-spacing-tip">i<span class="info-tip" id="hatch-spacing-tip" role="tooltip">Gap between the parallel lines the Fill tool draws, in mm. Smaller gaps give a denser, darker fill but take longer to plot. Changes the next fill, not fills already placed.</span></span>
-            </span>
-            <input type="range" id="hatch-spacing" min="0.4" max="6" step="0.1" value="1.5" />
-            <output id="hatch-spacing-out">1.5 mm</output>
-          </label>
-          <label>
-            <span class="setting-name">
-              Angle
-              <span class="info" tabindex="0" aria-describedby="hatch-angle-tip">i<span class="info-tip" id="hatch-angle-tip" role="tooltip">Direction of the Fill tool's lines: 0° is horizontal, 90° is vertical. Changes the next fill, not fills already placed.</span></span>
-            </span>
-            <input type="range" id="hatch-angle" min="0" max="175" step="5" value="45" />
-            <output id="hatch-angle-out">45&deg;</output>
-          </label>
-          <label class="checkbox">
-            <input type="checkbox" id="hatch-cross" />
-            Cross-hatch
-          </label>
+            <span class="app-go">plot.recurse.com &nearr;</span>
+          </a>
         </div>
       </section>
 
-      <section class="panel output-panel">
-        <div class="output-header">
-          <div class="tabs tool-group" role="tablist">
-            <button class="tab" data-tab="preview" aria-selected="true">Plot preview</button>
-            <button class="tab" data-tab="code" aria-selected="false">HP-GL</button>
-            <button class="tab" data-tab="paste" aria-selected="false">Paste HP-GL</button>
-          </div>
-          <div class="tool-group send-group">
-            <button id="stop" class="danger" hidden>Stop</button>
-            <button id="send" class="send" disabled>Send to plotter</button>
-          </div>
+      <!-- ---- Applications ---- -->
+
+      <section id="applications">
+        <h2>Applications</h2>
+        <div class="app-grid">
+          <a class="app-card" href="/draw.html">
+            <span class="app-name">Paint Plotter</span>
+            <span class="app-desc">
+              Draw in the browser, turn it into HP-GL, and send it to the plot queue.
+            </span>
+            <span class="app-go">Open &rarr;</span>
+          </a>
+          <a class="app-card" href="https://onekhp.rcdis.co/" target="_blank" rel="noopener">
+            <span class="app-name">OneKHP</span>
+            <span class="app-desc">A pen plotter racing game.</span>
+            <span class="app-credit">By William West (he) &middot; S2&rsquo;26</span>
+            <span class="app-go">onekhp.rcdis.co &nearr;</span>
+          </a>
+          <a class="app-card" href="https://plot.recurse.com" target="_blank" rel="noopener">
+            <span class="app-name">plot.recurse.com</span>
+            <span class="app-desc">The original plotter website.</span>
+            <span class="app-credit">By Sarah Schulte (she/they) &middot; S1&rsquo;26</span>
+            <span class="app-go">plot.recurse.com &nearr;</span>
+          </a>
         </div>
-
-        <label class="plot-name-row">
-          <span>Plot name</span>
-          <input
-            id="plot-name"
-            class="plot-name"
-            type="text"
-            maxlength="80"
-            placeholder="Plot name"
-            autocomplete="off"
-          />
-        </label>
-
-        <div class="tab-panel" id="tab-preview">
-          <div class="preview-frame" id="preview">
-            <p class="empty">Draw something to see the plot.</p>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="tab-code" hidden>
-          <pre class="code" id="code">IN;</pre>
-        </div>
-
-        <!-- Send HP-GL from elsewhere instead of the drawing. Built by paste-hpgl.js. -->
-        <div class="tab-panel" id="tab-paste" hidden>
-          <p class="help-intro">
-            Paste plotter commands (or open a .hpgl file) to send them instead of your drawing.
-          </p>
-          <div id="paste-hpgl"></div>
-        </div>
-
-        <div class="tool-group output-actions">
-          <button id="copy">Copy HP-GL</button>
-          <button id="download">Download .hpgl</button>
-        </div>
-
-        <dl class="stats" id="stats"></dl>
-
-        <div class="plot-feed" id="plot-feed" hidden>
-          <div class="plot-bar"><span id="plot-bar-fill"></span></div>
-          <p class="plot-line" id="plot-line">&nbsp;</p>
-        </div>
-
-        <p class="status" id="status" role="status">&nbsp;</p>
       </section>
     </main>
-
-    <script type="module" src="/app.js"></script>
+    <script src="/home.js"></script>
   </body>
 </html>

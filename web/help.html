@@ -4,13 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Plotter Help</title>
+    <link rel="stylesheet" href="https://unpkg.com/98.css@0.1.21/dist/98.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header class="topbar">
       <h1>Help</h1>
       <nav class="page-tabs" aria-label="Pages">
-        <a class="page-tab" href="/">Drawing</a>
+        <a class="page-tab" href="/">Home</a>
+        <a class="page-tab" href="/draw.html">Drawing</a>
         <a class="page-tab" href="/queue.html">Plot queue</a>
         <a class="page-tab" href="/help.html" aria-current="page">Help</a>
       </nav>
@@ -36,7 +38,7 @@
           <div id="queue">
             <dt>The queue</dt>
             <dd>
-              Plots you send from the <a href="/">Drawing</a> page go into a print queue running on
+              Plots you send from the <a href="/draw.html">Drawing</a> page go into a print queue running on
               the plotter's Raspberry Pi. It plots one job at a time, in order, and holds every
               job until someone at the plotter checks the paper and pens. You can watch your plot
               and cancel your own on the <a href="/queue.html">Plot queue</a> page.

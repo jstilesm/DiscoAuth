@@ -1,14 +1,49 @@
+/* Windows 98 look, to match plot.recurse.com. 98.css (loaded before this file) styles the
+   buttons, text fields, sliders and checkboxes; this file adds the page chrome on top. */
+
 :root {
-    --bg: #14161a;
-    --panel: #1c1f26;
-    --panel-2: #23272f;
-    --line: #313742;
-    --text: #e8eaed;
-    --muted: #9aa3af;
-    --accent: #6ea8fe;
-    --danger: #e5646d;
-    --go: #52b788;
-    --radius: 10px;
+    --bg: #c0c0c0;
+    --panel: #c0c0c0;
+    --panel-2: #dfdfdf;
+    --field: #ffffff;
+    --line: #808080;
+    --text: #222222;
+    --muted: #4a4a4a;
+    --accent: #000080;
+    --link: #0000ff;
+    --danger: #c00000;
+    --go: #007000;
+    --warn: #7a5a00;
+    --tooltip: #ffffe1;
+    --radius: 0;
+
+    /* Bevels, as in 98.css. */
+    --raised:
+        inset -1px -1px #0a0a0a,
+        inset 1px 1px #ffffff,
+        inset -2px -2px #808080,
+        inset 2px 2px #dfdfdf;
+    --window:
+        inset -1px -1px #0a0a0a,
+        inset 1px 1px #dfdfdf,
+        inset -2px -2px #808080,
+        inset 2px 2px #ffffff;
+    --sunken:
+        inset -1px -1px #ffffff,
+        inset 1px 1px #808080,
+        inset -2px -2px #dfdfdf,
+        inset 2px 2px #0a0a0a;
+    --sunken-thin:
+        inset -1px -1px #dfdfdf,
+        inset 1px 1px #808080;
+    /* Drawn outside the box, for frames whose content would cover an inset shadow. */
+    --sunken-outside:
+        -1px -1px 0 #808080,
+        1px 1px 0 #ffffff,
+        -2px -2px 0 #0a0a0a,
+        2px 2px 0 #dfdfdf;
+    --title-bar: linear-gradient(90deg, #000080, #1084d0);
+    --pixel-font: "Pixelated MS Sans Serif", Arial, sans-serif;
 }
 
 * {
@@ -19,70 +54,67 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font:
-        14px/1.45 ui-sans-serif,
-        -apple-system,
-        "SF Pro Text",
-        Inter,
-        system-ui,
-        sans-serif;
+    font: 13px/1.45 Arial, sans-serif;
 }
+
+/* ---- top bar: a full-width title bar ---- */
 
 .topbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 14px;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--line);
+    padding: 4px 6px 4px 10px;
+    background: var(--title-bar);
+    color: #fff;
 }
 
 .topbar h1 {
-    font-size: 16px;
+    font: bold 14px/1.2 var(--pixel-font);
     margin: 0;
-    letter-spacing: 0.02em;
+    color: #fff;
 }
-/* Page switcher in the top bar, styled like the panel tabs (button[aria-selected]). */
 .page-tabs {
     margin-left: auto;
     display: flex;
-    gap: 6px;
+    gap: 3px;
     align-self: center;
 }
 .page-tab {
-    color: var(--text);
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    padding: 6px 11px;
-    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 23px;
+    padding: 0 12px;
+    background: var(--bg);
+    box-shadow: var(--raised);
+    color: #000;
+    font: 11px var(--pixel-font);
     text-decoration: none;
 }
-.page-tab:hover {
-    border-color: #48505e;
-}
-.page-tab:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+.page-tab:active,
+.page-tab[aria-current="page"] {
+    box-shadow: var(--sunken);
+    background: var(--panel-2);
 }
 .page-tab[aria-current="page"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #10131a;
-    font-weight: 600;
+    font-weight: bold;
+}
+.page-tab:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
 }
 .bed-label {
     margin: 0;
-    color: var(--muted);
-    font-size: 12px;
+    color: #dfe6ff;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
 }
 
 .layout {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 16px;
-    padding: 16px 20px 24px;
+    gap: 12px;
+    padding: 12px 16px 24px;
     align-items: start;
 }
 
@@ -94,9 +126,8 @@ body {
 
 .panel {
     background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 14px;
+    box-shadow: var(--window);
+    padding: 12px;
     min-width: 0;
 }
 
@@ -118,7 +149,7 @@ body {
 .tool-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px;
     align-items: center;
     min-width: 0;
 }
@@ -135,82 +166,91 @@ body {
     margin-top: 10px;
 }
 
+/* 98.css draws button text as a shadow; plain colour reads better at our sizes. */
+button {
+    color: #000;
+    text-shadow: none;
+    cursor: pointer;
+}
+button:not(:disabled):active {
+    text-shadow: none;
+}
 @media (max-width: 640px) {
     button {
-        padding: 5px 9px;
+        min-width: 0;
+        padding: 0 8px;
     }
 }
 
-button {
-    font: inherit;
-    color: var(--text);
+/* Toggle buttons (tools) stay pushed in while on. */
+button[aria-pressed="true"] {
+    box-shadow: var(--sunken);
     background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    padding: 6px 11px;
-    cursor: pointer;
+    font-weight: bold;
 }
 
-button:hover {
-    border-color: #48505e;
+/* Tabs (Drawing page output tabs and home page guides), drawn as 98-style tabs. */
+button[role="tab"],
+button.tab {
+    min-width: 0;
+    min-height: 0;
+    padding: 4px 10px 3px;
+    box-shadow:
+        inset -1px 0 #0a0a0a,
+        inset 1px 1px #ffffff,
+        inset -2px 0 #808080,
+        inset 2px 2px #dfdfdf;
 }
-button:active {
-    transform: translateY(1px);
+button[role="tab"]:not(:disabled):active,
+button.tab:not(:disabled):active {
+    box-shadow:
+        inset -1px 0 #0a0a0a,
+        inset 1px 1px #ffffff,
+        inset -2px 0 #808080,
+        inset 2px 2px #dfdfdf;
 }
-button[aria-pressed="true"],
-button[aria-selected="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #10131a;
-    font-weight: 600;
+button[role="tab"][aria-selected="true"],
+button.tab[aria-selected="true"] {
+    position: relative;
+    z-index: 1;
+    padding-bottom: 6px;
+    margin-bottom: -3px;
+    font-weight: bold;
 }
-button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #10131a;
-    font-weight: 600;
+
+button.primary,
+button.send {
+    box-shadow:
+        inset -2px -2px #0a0a0a,
+        inset 1px 1px #0a0a0a,
+        inset 2px 2px #ffffff,
+        inset -3px -3px #808080,
+        inset 3px 3px #dfdfdf;
+    font-weight: bold;
 }
-button.danger:hover {
-    border-color: var(--danger);
+/* Distinct from .primary: this one moves a physical machine. */
+button.send:not(:disabled) {
+    color: var(--go);
+}
+button.danger:not(:disabled) {
     color: var(--danger);
 }
+button:disabled {
+    color: #808080;
+    text-shadow: 1px 1px 0 #ffffff;
+    cursor: default;
+}
+
 .plot-name-row {
     display: flex;
     align-items: center;
     gap: 10px;
     margin-bottom: 12px;
-    color: var(--muted);
-    font-size: 12px;
+    font: 11px var(--pixel-font);
 }
 input.plot-name {
     flex: 1;
-    font: inherit;
-    font-size: 14px;
-    color: var(--text);
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    padding: 6px 10px;
     min-width: 0;
-}
-input.plot-name:focus {
-    outline: none;
-    border-color: var(--accent);
-}
-
-/* Distinct from .primary: this one moves a physical machine. */
-button.send {
-    background: var(--go);
-    border-color: var(--go);
-    color: #08140d;
-    font-weight: 600;
-}
-button.send:hover:not(:disabled) {
-    border-color: #7fd4a6;
-}
-button:disabled {
-    opacity: 0.45;
-    cursor: default;
 }
 
 /* Pen swatches - the fill is the pen's preview colour and the number is its carousel slot. */
@@ -226,32 +266,39 @@ button:disabled {
     font-size: 11px;
     max-width: 34em;
 }
-.pen {
+button.pen {
     width: 30px;
     height: 30px;
+    min-width: 0;
+    min-height: 0;
     padding: 0;
     border-radius: 50%;
-    border: 2px solid var(--line);
+    border: 2px solid #0a0a0a;
+    box-shadow: none;
     color: #fff;
-    font-size: 12px;
-    font-weight: 600;
+    font: bold 12px Arial, sans-serif;
     font-variant-numeric: tabular-nums;
     text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
 }
-.pen.light {
+button.pen.light {
     color: #10131a;
     text-shadow: none;
 }
-.pen[aria-pressed="true"] {
-    border-color: var(--text);
+button.pen:not(:disabled):active {
+    box-shadow: none;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+button.pen[aria-pressed="true"] {
     box-shadow:
         0 0 0 2px var(--bg),
-        0 0 0 4px var(--text);
-    /* Undo the generic pressed-button colours; the swatch keeps its ink and number colour. */
+        0 0 0 3px #0a0a0a;
+    outline: 1px dotted #000;
+    outline-offset: 5px;
+    /* Undo the generic pressed-button look; the swatch keeps its ink and number colour. */
     color: #fff;
-    font-weight: 600;
+    font-weight: bold;
 }
-.pen.light[aria-pressed="true"] {
+button.pen.light[aria-pressed="true"] {
     color: #10131a;
 }
 
@@ -264,7 +311,7 @@ button:disabled {
 
 .canvas-frame {
     background: #f7f7f5;
-    border-radius: 8px;
+    box-shadow: var(--sunken-outside);
     overflow: hidden;
     /* Set from JS to the plotter bed's aspect ratio so on-screen shapes match the page. */
     aspect-ratio: 4 / 3;
@@ -291,10 +338,10 @@ button:disabled {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 10px 18px;
-    margin-top: 14px;
+    margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
+    border-top: 1px solid #808080;
+    box-shadow: inset 0 1px #ffffff;
     font-size: 12px;
 }
 
@@ -315,35 +362,31 @@ button:disabled {
     position: relative;
     display: inline-grid;
     place-items: center;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    border: 1px solid var(--muted);
-    color: var(--muted);
-    font: italic 600 10px/1 Georgia, serif;
+    width: 14px;
+    height: 14px;
+    background: var(--field);
+    box-shadow: var(--sunken-thin);
+    color: var(--accent);
+    font: italic bold 10px/1 Georgia, serif;
     cursor: help;
     flex: none;
 }
 .info:hover,
 .info:focus-visible {
-    color: var(--text);
-    border-color: var(--text);
-    outline: none;
+    outline: 1px dotted #000;
 }
 .info-tip {
     position: absolute;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 6px);
     left: -8px;
     z-index: 10;
     width: max-content;
     max-width: min(260px, 80vw);
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: #0f1116;
-    border: 1px solid var(--line);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-    color: var(--text);
-    font: 12px/1.45 ui-sans-serif, -apple-system, system-ui, sans-serif;
+    padding: 4px 6px;
+    background: var(--tooltip);
+    border: 1px solid #000;
+    color: #000;
+    font: normal 12px/1.4 Arial, sans-serif;
     white-space: normal;
     text-align: left;
     /* display:none (not visibility) so a hidden bubble can't widen the page on small screens. */
@@ -355,26 +398,29 @@ button:disabled {
     display: block;
 }
 
-.settings label.checkbox {
-    color: var(--text);
+.settings .checkbox {
+    display: flex;
+    align-items: center;
 }
 .settings input[type="range"] {
     flex: 1;
     min-width: 60px;
-    accent-color: var(--accent);
 }
 .settings output {
-    color: var(--text);
+    font: 11px var(--pixel-font);
     font-variant-numeric: tabular-nums;
     min-width: 62px;
+    padding: 2px 4px;
+    background: var(--field);
+    box-shadow: var(--sunken-thin);
     text-align: right;
 }
 
 /* ---- output ---- */
 
 .preview-frame {
-    background: #f7f7f5;
-    border-radius: 8px;
+    background: var(--field);
+    box-shadow: var(--sunken);
     padding: 10px;
     display: flex;
     align-items: center;
@@ -387,57 +433,50 @@ button:disabled {
     height: 100%;
 }
 .empty {
-    color: #8a8a84;
-    font-size: 13px;
+    color: #808080;
+    font-size: 12px;
 }
 
 .code {
     margin: 0;
-    background: #0f1116;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px;
+    background: var(--field);
+    box-shadow: var(--sunken);
+    padding: 10px;
     max-height: 420px;
     overflow: auto;
     white-space: pre-wrap;
     word-break: break-all;
     font:
-        12px/1.6 ui-monospace,
-        SFMono-Regular,
-        "SF Mono",
-        Menlo,
+        12px/1.5 "Courier New",
+        Courier,
         monospace;
-    color: #b9c6d8;
+    color: #000;
 }
 
+/* Like 98 status-bar fields. */
 .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: 8px;
+    gap: 4px;
     margin: 12px 0 0;
 }
 
 .stats div {
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 8px 10px;
+    box-shadow: var(--sunken-thin);
+    padding: 4px 8px;
 }
 
 .stats dt {
     color: var(--muted);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font: 11px var(--pixel-font);
 }
 .stats dd {
     margin: 2px 0 0;
     font-variant-numeric: tabular-nums;
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .status {
-    color: var(--muted);
     font-size: 12px;
     margin: 10px 0 0;
     min-height: 1.2em;
@@ -454,37 +493,34 @@ button:disabled {
     margin-top: 12px;
 }
 
+/* A 98 progress bar: sunken track, blocky navy fill. */
 .plot-bar {
-    height: 6px;
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    overflow: hidden;
+    height: 18px;
+    padding: 3px;
+    background: var(--field);
+    box-shadow: var(--sunken);
 }
 
 .plot-bar span {
     display: block;
     height: 100%;
     width: 0;
-    background: var(--accent);
+    background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 10px);
     transition: width 0.2s linear;
 }
 
 .plot-feed.done .plot-bar span {
-    background: var(--go);
+    background: repeating-linear-gradient(90deg, var(--go) 0 8px, transparent 8px 10px);
 }
 .plot-feed.failed .plot-bar span {
-    background: var(--danger);
+    background: repeating-linear-gradient(90deg, var(--danger) 0 8px, transparent 8px 10px);
 }
 
 .plot-line {
     margin: 6px 0 0;
-    color: var(--muted);
     font:
-        12px/1.5 ui-monospace,
-        SFMono-Regular,
-        "SF Mono",
-        Menlo,
+        12px/1.5 "Courier New",
+        Courier,
         monospace;
     font-variant-numeric: tabular-nums;
     min-height: 1.5em;
@@ -494,7 +530,7 @@ button:disabled {
     color: var(--danger);
 }
 
-/* ---- queue & help pages ---- */
+/* ---- queue, help and home pages ---- */
 
 .page-main {
     max-width: 760px;
@@ -504,45 +540,68 @@ button:disabled {
     gap: 16px;
 }
 .page-main h2 {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font: bold 12px var(--pixel-font);
     margin: 0 0 8px;
 }
+
+/* A section with a heading is a window, and its heading is the title bar. */
+.page-main > section:has(> h2):not(.notice) {
+    background: var(--panel);
+    box-shadow: var(--window);
+    padding: 3px 3px 12px;
+    min-width: 0;
+}
+.page-main > section:has(> h2):not(.notice) > h2 {
+    margin: 0 0 10px;
+    padding: 3px 6px;
+    background: var(--title-bar);
+    color: #fff;
+}
+.page-main > section:has(> h2):not(.notice) > :not(h2) {
+    margin-left: 9px;
+    margin-right: 9px;
+}
+
 .banner {
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    background: var(--panel-2);
-    border: 1px solid var(--line);
+    padding: 8px 12px;
+    background: var(--panel);
+    box-shadow: var(--window);
 }
 .banner.held {
-    border-color: #b08a2e;
+    color: var(--warn);
 }
 .banner.error {
-    border-color: var(--danger);
     color: var(--danger);
+    font-weight: bold;
 }
+
+/* Job lists are a white list box; your own jobs are highlighted like a selection. */
 .jobs {
     list-style: none;
     margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 6px;
+    padding: 2px;
+    min-height: 34px;
+    background: var(--field);
+    box-shadow: var(--sunken);
 }
 .job {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    background: var(--panel);
-    border: 1px solid var(--line);
+    padding: 6px 10px;
+    border-bottom: 1px dotted #a0a0a0;
     min-width: 0;
 }
+.job:last-child {
+    border-bottom: 0;
+}
 .job.mine {
-    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+}
+.job.mine .pos,
+.job.mine .meta {
+    color: #dfe6ff;
 }
 .job .pos {
     color: var(--muted);
@@ -566,13 +625,16 @@ button:disabled {
     display: block;
     color: var(--danger);
 }
+.job.mine .meta .detail {
+    color: #ffb0b0;
+}
 .tag {
     flex: none;
-    font-size: 12px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--panel-2);
-    color: var(--muted);
+    font: 11px var(--pixel-font);
+    padding: 2px 6px;
+    background: var(--panel);
+    box-shadow: var(--sunken-thin);
+    color: #000;
 }
 .tag.done {
     color: var(--go);
@@ -583,22 +645,23 @@ button:disabled {
 }
 .tag.plotting {
     color: var(--accent);
+    font-weight: bold;
 }
 .none {
     color: var(--muted);
     margin: 0;
+    padding: 6px 10px;
 }
 
 .page-main a {
-    color: var(--accent);
+    color: var(--link);
 }
 
 /* Live camera (the Pi's MediaMTX player, proxied at /cam). */
 .camera-frame {
     aspect-ratio: 16 / 9;
     background: #000;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    box-shadow: var(--sunken-outside);
     overflow: hidden;
 }
 .camera-frame iframe {
@@ -608,20 +671,20 @@ button:disabled {
     border: 0;
 }
 .camera-note {
-    margin: 6px 0 0;
+    margin: 8px 0 0;
     color: var(--muted);
     font-size: 12px;
 }
 
-/* "What you can do from here" - the queue is run from the plotter's touchscreen only. */
+/* "What you can do from here" and the pen map: yellow, like a 98 tooltip. */
 .notice {
-    padding: 12px 16px;
-    border-radius: var(--radius);
-    background: var(--panel);
-    border: 1px solid #b08a2e;
+    padding: 10px 14px;
+    background: var(--tooltip);
+    border: 1px solid #000;
+    color: #000;
 }
 .notice h2 {
-    color: #e0b552;
+    color: #000;
 }
 .notice ul {
     margin: 0;
@@ -642,15 +705,15 @@ button:disabled {
     gap: 6px;
 }
 .help-toc a {
-    font-size: 13px;
+    font: 11px var(--pixel-font);
+    color: #000;
     text-decoration: none;
     padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--panel-2);
-    border: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: var(--raised);
 }
-.help-toc a:hover {
-    border-color: var(--accent);
+.help-toc a:active {
+    box-shadow: var(--sunken);
 }
 .help section {
     scroll-margin-top: 16px;
@@ -660,14 +723,7 @@ button:disabled {
 }
 .help-intro {
     margin: 0 0 8px;
-    color: var(--muted);
     font-size: 13px;
-}
-.help-card {
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    background: var(--panel);
-    border: 1px solid var(--line);
 }
 .help-card p {
     margin: 0;
@@ -675,25 +731,28 @@ button:disabled {
 .help-card p + p {
     margin-top: 8px;
 }
+/* One white box per list; items are split by a faint dotted line, not grey gaps. */
 .help-list {
     margin: 0;
-    padding: 0;
+    padding: 2px;
     display: grid;
-    gap: 6px;
+    background: var(--field);
+    box-shadow: var(--sunken);
 }
 .help-list > div,
 .help-list > li {
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    background: var(--panel);
-    border: 1px solid var(--line);
+    padding: 8px 12px;
+    border-bottom: 1px dotted #a0a0a0;
+}
+.help-list > div:last-child,
+.help-list > li:last-child {
+    border-bottom: 0;
 }
 .help-list dt {
-    font-weight: 600;
+    font-weight: bold;
 }
 .help-list dd {
     margin: 2px 0 0;
-    color: var(--muted);
 }
 .help-list.steps {
     list-style: none;
@@ -702,25 +761,17 @@ button:disabled {
 .help-list.steps > li {
     counter-increment: step;
     position: relative;
-    padding-left: 42px;
+    padding-left: 40px;
 }
 .help-list.steps > li::before {
-    content: counter(step);
+    content: counter(step) ".";
     position: absolute;
-    left: 14px;
-    width: 2ch;
+    left: 12px;
+    width: 2.5ch;
     text-align: right;
-    color: var(--muted);
+    color: var(--accent);
+    font-weight: bold;
     font-variant-numeric: tabular-nums;
-}
-
-/* The welcome card on the help page reads as a title, not a section label. */
-.help-card > h2 {
-    margin: 0 0 8px;
-    font-size: 18px;
-    text-transform: none;
-    letter-spacing: 0;
-    color: var(--text);
 }
 
 /* ---- paste HP-GL (Drawing page tab and Plot queue page) ---- */
@@ -732,34 +783,24 @@ button:disabled {
 .paste-hpgl .plot-name-row {
     margin-bottom: 0;
 }
-.paste-input {
+textarea.paste-input {
     width: 100%;
     min-height: 120px;
     resize: vertical;
-    background: #0f1116;
-    color: #b9c6d8;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 10px 12px;
+    color: #000;
+    padding: 6px 8px;
     font:
-        12px/1.6 ui-monospace,
-        SFMono-Regular,
-        "SF Mono",
-        Menlo,
+        12px/1.5 "Courier New",
+        Courier,
         monospace;
-}
-.paste-input:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 .paste-info {
     margin: 0;
     min-height: 1.2em;
-    color: var(--muted);
     font-size: 12px;
 }
 .paste-info.warn {
-    color: #e0b552;
+    color: var(--warn);
 }
 .paste-info.error {
     color: var(--danger);
@@ -777,4 +818,169 @@ button:disabled {
 .output-panel.pasting .output-actions,
 .output-panel.pasting .stats {
     display: none;
+}
+
+/* ---- home page ---- */
+
+.home section {
+    scroll-margin-top: 16px;
+}
+/* Like the big centred heading on plot.recurse.com. */
+.home-hero {
+    text-align: center;
+    padding: 8px 0 4px;
+}
+.home-title {
+    margin: 0 0 10px;
+    font: bold 2.4rem/1.1 Arial, sans-serif;
+}
+.home-hero .help-intro {
+    font-size: 14px;
+    max-width: 60em;
+    margin: 0 auto 4px;
+}
+
+.guide {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    background: var(--panel);
+    box-shadow: var(--window);
+    scroll-margin-top: 16px;
+}
+.guide[hidden] {
+    display: none;
+}
+.guide-tabs {
+    gap: 0;
+    padding-left: 3px;
+}
+.guide h3 {
+    margin: 0;
+    font-size: 17px;
+}
+.guide .help-intro {
+    margin: 0;
+}
+.guide-video {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: min(420px, 60vh);
+    margin: 0 auto;
+    background: #000;
+    box-shadow: var(--sunken-outside);
+}
+/* The home page uses more of the window so videos and steps sit side by side. */
+.page-main.home {
+    max-width: 1180px;
+}
+/* Portrait video on the left, intro and steps on the right. */
+.guide.guide-media {
+    grid-template-columns: minmax(240px, 360px) 1fr;
+    align-items: start;
+    gap: 18px;
+}
+.guide-media .guide-video {
+    width: 100%;
+    max-height: 80vh;
+    object-fit: contain;
+    margin: 2px;
+    position: sticky;
+    top: 16px;
+}
+.guide-text {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-width: 0;
+}
+@media (max-width: 760px) {
+    .guide.guide-media {
+        grid-template-columns: 1fr;
+    }
+    .guide-media .guide-video {
+        position: static;
+        width: auto;
+        max-width: 100%;
+        max-height: min(420px, 60vh);
+        margin: 0 auto;
+    }
+}
+.guide-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    box-shadow: var(--sunken-outside);
+}
+.guide .notice {
+    margin: 0;
+}
+.guide .notice p {
+    margin: 0;
+}
+.guide .notice p + p {
+    margin-top: 8px;
+}
+.guide-note {
+    padding: 8px 12px;
+    background: var(--field);
+    box-shadow: var(--sunken-thin);
+    border-left: 4px solid var(--danger);
+    font-size: 13px;
+}
+.guide-note p {
+    margin: 0;
+}
+.guide-note p + p {
+    margin-top: 6px;
+}
+.guide-note strong {
+    color: var(--danger);
+}
+.notice-aside {
+    font-style: italic;
+    color: var(--muted);
+}
+
+/* App cards look like big 98 buttons. */
+.app-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+}
+.page-main a.app-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    background: var(--panel);
+    box-shadow: var(--raised);
+    color: #000;
+    text-decoration: none;
+}
+.page-main a.app-card:active {
+    box-shadow: var(--sunken);
+}
+.page-main a.app-card:hover .app-name {
+    text-decoration: underline;
+}
+.page-main a.app-card:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -5px;
+}
+.app-name {
+    font-weight: bold;
+    font-size: 14px;
+}
+.app-desc {
+    flex: 1;
+}
+.app-credit {
+    color: var(--muted);
+    font-size: 12px;
+}
+.app-go {
+    color: var(--link);
+    font-size: 12px;
 }
