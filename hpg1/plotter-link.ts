@@ -13,8 +13,8 @@
 //      A job stays pending until someone at the plotter ticks the paper/pen checklist on the
 //      kiosk and taps Print. We never release the queue ourselves - that would skip the check.
 //   2. **Progress is state only.** plotq reports pending -> active -> done | failed | cancelled
-//      and nothing finer, so the only "how far along" we can offer is elapsed time against a
-//      transfer estimate.
+//      and nothing finer, so the only "how far along" we can offer is elapsed time against an
+//      estimate (estimate.ts).
 //   3. **The job lives on the Pi, not in our request.** Losing the connection to plotq (or the
 //      browser closing) stops us *watching*; it does not stop the plot. Cancelling is an
 //      explicit call.
@@ -27,9 +27,7 @@
 import { fetch } from "undici";
 import { proxyAgent } from "../dispatcher.ts";
 import { DEFAULT_PEN, isPenAvailable } from "./bed.ts";
-
-/** itsaliveplot drains at 9600 8N1, i.e. 10 bits per byte on the wire. */
-const BYTES_PER_SECOND = 9600 / 10;
+import { estimatePlot } from "./estimate.ts";
 
 /** The kiosk polls at this rate too. */
 const POLL_INTERVAL_MS = 1_500;
@@ -293,8 +291,8 @@ export async function plotHpgl(hpgl: string, options: PlotqOptions): Promise<voi
   if (hpgl.trim().length === 0) throw new PlotqError("Nothing to plot");
 
   const bytes = Buffer.byteLength(hpgl);
-  // A floor, not a forecast: the pen is usually slower than the wire.
-  const estimateSeconds = bytes / BYTES_PER_SECOND;
+  // Pen motion against the 9600-baud floor - see estimate.ts. A guess, not a promise.
+  const estimateSeconds = estimatePlot(hpgl).seconds;
 
   emit({ type: "submitting", url: baseUrl });
   const id = await submitJob(hpgl, options);

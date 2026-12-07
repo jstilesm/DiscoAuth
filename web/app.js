@@ -115,6 +115,7 @@ async function init() {
   new ResizeObserver(resizeCanvas).observe(frame);
   resizeCanvas();
   renderStats(null);
+  restoreSavedDrawing();
 }
 
 function buildPenPicker() {
@@ -751,6 +752,97 @@ function onDrawingChanged() {
   scheduleGenerate();
 }
 
+/* ---------------------------------------------------------------- saving */
+
+// The Save button keeps one drawing in this browser's localStorage, and the page restores it
+// on load. Items are stored as-is (they're already in bed-sized logical units, so they don't
+// depend on the window size), with coordinates rounded to keep big imports under the ~5 MB
+// localStorage quota. Undo history isn't saved: a restored drawing starts a fresh history.
+const SAVE_KEY = "paint-plotter:drawing";
+const SAVE_VERSION = 1;
+
+function saveDrawing() {
+  const saved = {
+    version: SAVE_VERSION,
+    logical: state.logical,
+    items: state.items,
+    plotName: plotNameInput.value,
+    savedAt: new Date().toISOString(),
+  };
+  const json = JSON.stringify(saved, (key, value) =>
+    typeof value === "number" && (key === "x" || key === "y")
+      ? Math.round(value * 100) / 100
+      : value,
+  );
+  try {
+    localStorage.setItem(SAVE_KEY, json);
+  } catch (err) {
+    const full = err instanceof DOMException && err.name === "QuotaExceededError";
+    setStatus(
+      full
+        ? "Couldn't save: this drawing is too big for the browser's storage. Download the .hpgl instead."
+        : `Couldn't save: ${err.message}`,
+      true,
+      true,
+    );
+    return;
+  }
+  setStatus(
+    state.items.length > 0
+      ? `Saved at ${new Date().toLocaleTimeString()}. It will come back when you reload this page.`
+      : "Saved an empty canvas.",
+    false,
+    true,
+  );
+}
+
+function restoreSavedDrawing() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
+  } catch {
+    return; // unreadable - leave the canvas empty rather than fail to load
+  }
+  if (!saved || saved.version !== SAVE_VERSION || !Array.isArray(saved.items)) return;
+
+  // Only keep items that look like a stroke or a fill, so a bad save can't break rendering.
+  const isPoint = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
+  const isRun = (run) => Array.isArray(run) && run.every(isPoint);
+  let items = saved.items.filter(
+    (item) =>
+      item &&
+      ((item.kind === "stroke" && isRun(item.points)) ||
+        (item.kind === "fill" && Array.isArray(item.runs) && item.runs.every(isRun))),
+  );
+  if (items.length === 0) return;
+
+  // If the bed size changed since saving, stretch back onto the current one.
+  const sx = state.logical.width / (saved.logical?.width || state.logical.width);
+  const sy = state.logical.height / (saved.logical?.height || state.logical.height);
+  if (sx !== 1 || sy !== 1) {
+    const scale = (p) => ({ ...p, x: p.x * sx, y: p.y * sy });
+    items = items.map((item) =>
+      item.kind === "stroke"
+        ? { ...item, points: item.points.map(scale) }
+        : { ...item, runs: item.runs.map((run) => run.map(scale)) },
+    );
+  }
+
+  state.items = items;
+  state.undoStack = [];
+  state.redoStack = [];
+  if (typeof saved.plotName === "string" && !plotNameInput.value) {
+    plotNameInput.value = saved.plotName;
+  }
+  onDrawingChanged();
+  const when = saved.savedAt ? new Date(saved.savedAt) : null;
+  setStatus(
+    `Restored your saved drawing${when && !isNaN(when) ? ` from ${when.toLocaleString()}` : ""}.`,
+    false,
+    true,
+  );
+}
+
 /* ------------------------------------------------------------ generation */
 
 let generateTimer = null;
@@ -836,28 +928,46 @@ function renderStats(stats) {
     statsEl.innerHTML = "";
     return;
   }
-  const metres = stats.drawLengthMM / 1000;
+  // Missing numbers show as "-" instead of throwing: the stats are informational, and a server
+  // running an older version must not make the whole generation step report a failure.
+  const count = (n) => (Number.isFinite(n) ? n.toLocaleString() : "-");
   const reduction =
     stats.inputPoints > 0
       ? Math.round((1 - stats.outputPoints / stats.inputPoints) * 100)
       : 0;
 
   const entries = [
-    ["Paths", stats.strokeCount.toLocaleString()],
-    ["Points", `${stats.outputPoints.toLocaleString()}`],
+    ["Paths", count(stats.strokeCount)],
+    ["Points", count(stats.outputPoints)],
     ["Simplified", `${reduction}%`],
-    ["Pen changes", stats.penChanges.toLocaleString()],
-    [
-      "Pen travel",
-      metres >= 1
-        ? `${metres.toFixed(2)} m`
-        : `${Math.round(stats.drawLengthMM)} mm`,
-    ],
+    ["Pen changes", count(stats.penChanges)],
+    ["Pen travel", formatLength(stats.drawLengthMM)],
   ];
+  const estimate = stats.estimate;
+  if (estimate && Number.isFinite(estimate.seconds)) {
+    entries.push(["Pen-up travel", formatLength(estimate.travelMM)]);
+    entries.push([
+      "Est. time",
+      `~${formatDuration(estimate.seconds)}`,
+      // Hover text: what went into the number, so a surprising estimate can be explained.
+      `Estimate: the plotter takes about 0.3s for each of the ${count(estimate.chunks)} ` +
+        `60-byte chunks it's fed (longer when a chunk holds long lines), plus ` +
+        `${count(estimate.penChanges)} pen change${estimate.penChanges === 1 ? "" : "s"}. ` +
+        `${count(estimate.vectors)} moves, ${count(estimate.penLifts)} pen lifts.`,
+    ]);
+  }
 
   statsEl.innerHTML = entries
-    .map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`)
+    .map(
+      ([term, value, title]) =>
+        `<div${title ? ` title="${title}"` : ""}><dt>${term}</dt><dd>${value}</dd></div>`,
+    )
     .join("");
+}
+
+function formatLength(mm) {
+  if (!Number.isFinite(mm)) return "-";
+  return mm >= 1000 ? `${(mm / 1000).toFixed(2)} m` : `${Math.round(mm)} mm`;
 }
 
 // `sticky` marks a message that must outlive the next background event - specifically the
@@ -876,6 +986,13 @@ function wireControls() {
     button.addEventListener("click", () => selectTool(button.dataset.tool));
   }
 
+  document.getElementById("save").addEventListener("click", saveDrawing);
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault(); // not the browser's "Save page as"
+      saveDrawing();
+    }
+  });
   document.getElementById("undo").addEventListener("click", undo);
   document.getElementById("redo").addEventListener("click", redo);
   document.getElementById("clear").addEventListener("click", () => {
@@ -974,7 +1091,7 @@ function downloadHpgl() {
 // Plots go onto the Pi's print queue (plotq). Every job waits there until someone at the
 // plotter checks the paper and pens on the kiosk and taps Print, and the queue only reports
 // state (waiting / plotting / finished), so the bar during plotting is elapsed time against a
-// transfer estimate, not real progress. The server talks to the queue; the browser just POSTs
+// time estimate, not real progress. The server talks to the queue; the browser just POSTs
 // the plot and reads back a stream of NDJSON events.
 
 const sendButton = document.getElementById("send");
@@ -1024,7 +1141,7 @@ function handlePlotEvent(event) {
       stopButton.disabled = false;
       setPlotFeed(
         `Queued as ${event.id} - ${event.bytes.toLocaleString()} bytes, ` +
-          `at least ${formatDuration(event.estimateSeconds)} to plot.`,
+          `about ${formatDuration(event.estimateSeconds)} to plot.`,
       );
       break;
     case "waiting": {
@@ -1039,14 +1156,14 @@ function handlePlotEvent(event) {
       break;
     }
     case "plotting": {
-      // Elapsed against the transfer estimate, capped short of full: the pen is usually
-      // slower than the wire, so this only ever says "at least this far".
+      // Elapsed against the time estimate (hpg1/estimate.ts), capped short of full: it's a
+      // guess, so the bar never claims the plot is finished before plotq says so.
       setPlotProgress(Math.min(0.95, event.elapsedSeconds / Math.max(1, event.estimateSeconds)));
       setPlotFeed(
         event.paused
           ? `Paused by the operator after ${formatDuration(event.elapsedSeconds)}.`
           : `Plotting - ${formatDuration(event.elapsedSeconds)} so far ` +
-              `(at least ${formatDuration(event.estimateSeconds)} in total).`,
+              `(about ${formatDuration(event.estimateSeconds)} in total).`,
       );
       break;
     }

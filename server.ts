@@ -10,6 +10,7 @@ import fastifyStatic from "@fastify/static";
 
 import { canvasToHpgl, type CanvasStroke } from "./hpg1/canvas.ts";
 import { commandsToSegments, hpglToSvg } from "./hpg1/preview.ts";
+import { estimatePlot } from "./hpg1/estimate.ts";
 import {
   cancelJob,
   describeFailure,
@@ -249,6 +250,7 @@ fastify.register(function authedAPIScope(instance) {
       pens,
       rewritten,
       characters: hpgl.length,
+      estimate: estimatePlot(hpgl),
     });
   });
 
@@ -411,7 +413,11 @@ function handleHpglRequest(body: HpglRequest, res: http.ServerResponse): void {
   // Round-trip the HPGL back through the interpreter rather than drawing the SVG from the
   // strokes directly. The preview then reflects what the plotter will actually receive -
   // simplification, pen ordering, Y flip and all - instead of what the user drew.
-  sendJson(res, 200, { hpgl, svg: hpglToSvg(hpgl, { showBounds: true }), stats });
+  sendJson(res, 200, {
+    hpgl,
+    svg: hpglToSvg(hpgl, { showBounds: true }),
+    stats: { ...stats, estimate: estimatePlot(hpgl) },
+  });
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {

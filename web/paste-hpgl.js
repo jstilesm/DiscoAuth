@@ -109,6 +109,7 @@ export function mountPasteHpgl(container, options = {}) {
           `${data.characters.toLocaleString()} characters, ${data.segments.toLocaleString()} lines`,
           data.pens.length ? `pen${data.pens.length > 1 ? "s" : ""} ${data.pens.join(", ")}` : "",
         ].filter(Boolean);
+        if (data.estimate) notes.push(`about ${formatDuration(data.estimate.seconds)} to plot`);
         let message = notes.join(" - ") + ".";
         if (data.rewritten > 0) {
           message +=
@@ -224,4 +225,10 @@ export function mountPasteHpgl(container, options = {}) {
       nameInput.placeholder = text;
     },
   };
+}
+
+function formatDuration(seconds) {
+  if (seconds < 90) return `${Math.round(seconds)}s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}m ${String(Math.round(seconds % 60)).padStart(2, "0")}s`;
 }
