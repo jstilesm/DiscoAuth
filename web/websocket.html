@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Websocket (Direct Plotting)</title>
+    <link rel="stylesheet" href="https://unpkg.com/98.css@0.1.21/dist/98.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Websocket</h1>
+      <nav class="page-tabs" aria-label="Pages">
+        <a class="page-tab" href="/">Home</a>
+        <a class="page-tab" href="/draw.html">Drawing</a>
+        <a class="page-tab" href="/queue.html">Plot queue</a>
+        <a class="page-tab" href="/websocket.html" aria-current="page">Websocket</a>
+        <a class="page-tab" href="/help.html">Help</a>
+      </nav>
+    </header>
+
+    <main class="page-main help">
+      <!-- Disclaimer first: this is the one thing everyone must read. -->
+      <div class="guide-note" role="note">
+        <p>
+          <strong>Read before using:</strong> the websocket talks to the plotter directly and
+          <strong>skips the plot queue</strong>, so never use it while a queued plot is running.
+          See <a href="#queue-impact">How this affects the queue</a>.
+        </p>
+      </div>
+
+      <section id="what">
+        <h2>What it is</h2>
+        <p>
+          Before the queue existed, this site sent drawings to the plotter over a websocket. That
+          bridge still runs on the plotter's Raspberry Pi, for projects that need live, interactive
+          control, like the <a href="https://onekhp.rcdis.co/" target="_blank" rel="noopener">OneKHP</a>
+          racing game. Whatever HP-GL you send arrives at the plotter within moments.
+        </p>
+        <p>
+          <strong>For a normal drawing, use the <a href="/draw.html">Drawing</a> page or the
+          <a href="/queue.html">Plot queue</a> instead.</strong> The websocket is for when you need
+          to drive the pen in real time.
+        </p>
+      </section>
+
+      <section id="tailscale">
+        <h2>Joining the network (Tailscale)</h2>
+        <p class="help-intro">
+          The plotter's Pi is on Batchmate's private network. It uses the regular Tailscale app, but
+          signs in through Batchmate's own server with your Recurse account, not a Tailscale
+          account. Do this once per computer.
+        </p>
+        <ol class="help-list steps">
+          <li>
+            <strong>Install Tailscale</strong> from
+            <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>
+            (or your app store). Don't sign in to Tailscale itself yet.
+          </li>
+          <li>
+            <strong>Point it at Batchmate's server.</strong> The login server is
+            <code>https://headscale.batchmate.cloud</code>.
+            <ul>
+              <li>
+                <strong>macOS or Linux terminal:</strong>
+                <code>tailscale login --login-server https://headscale.batchmate.cloud</code>
+              </li>
+              <li>
+                <strong>macOS menu bar app:</strong> Option-click the Tailscale icon, open
+                <strong>Debug</strong>, then under <strong>Custom Login Server</strong> choose
+                <strong>Add Account&hellip;</strong> and enter the server address.
+              </li>
+              <li>
+                <strong>iPhone, iPad, Windows and others:</strong> follow Batchmate's guides for
+                <a href="https://headscale.batchmate.cloud/apple" target="_blank" rel="noopener">Apple devices</a> or
+                <a href="https://headscale.batchmate.cloud/windows" target="_blank" rel="noopener">Windows</a>.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <strong>Sign in with Recurse</strong> in the browser window that opens.
+          </li>
+          <li>
+            <strong>Check it works:</strong> run <code>tailscale ping plotpi</code>, or open the
+            <a href="http://plotpi.ts.batchmate.cloud:8181/" target="_blank" rel="noopener">test console</a>.
+            If it loads, you're connected.
+          </li>
+        </ol>
+      </section>
+
+      <section id="connect">
+        <h2>How to connect</h2>
+        <dl class="help-list">
+          <div>
+            <dt>Over Tailscale (recommended)</dt>
+            <dd><code>ws://plotpi.ts.batchmate.cloud:8181</code></dd>
+          </div>
+          <div>
+            <dt>On the RC network, without Tailscale</dt>
+            <dd>
+              <code>ws://plotpi.local:8181</code>. Wired connections are reliable. On RC Wi-Fi the
+              Pi often becomes unreachable after it has been idle for a while (the Wi-Fi stops
+              answering for its address), so use Tailscale if it won't connect.
+            </dd>
+          </div>
+          <div>
+            <dt>From the internet</dt>
+            <dd>Not available. You must be on Tailscale or the RC network.</dd>
+          </div>
+          <div>
+            <dt>Test console in your browser</dt>
+            <dd>
+              <a href="http://plotpi.ts.batchmate.cloud:8181/" target="_blank" rel="noopener">http://plotpi.ts.batchmate.cloud:8181/</a>
+              opens a simple page where you can type commands and see replies.
+            </dd>
+          </div>
+        </dl>
+        <p class="help-intro" style="margin-top: 10px">
+          It's plain <code>ws://</code>, not <code>wss://</code>. Browsers block plain websockets
+          from <code>https://</code> pages, so connect from a script, a terminal, or a page served
+          over <code>http://</code> (such as a local dev server).
+        </p>
+      </section>
+
+      <section id="protocol">
+        <h2>Sending commands</h2>
+        <dl class="help-list">
+          <div>
+            <dt>Send HP-GL as text</dt>
+            <dd>
+              Send commands as text messages, e.g. <code>IN;SP4;PA 2000,2000;PD;PA 4000,2000;PU;</code>.
+              One big message or many small ones both work. The bridge feeds the plotter 60 bytes
+              at a time and waits for room in its small buffer, so you can't overflow it, but a
+              large message takes a while to drain.
+            </dd>
+          </div>
+          <div>
+            <dt>Coordinates</dt>
+            <dd>
+              Plotter units are 0.025&nbsp;mm (40 per mm). On Letter paper the drawable area is
+              about 0&ndash;10300 by 0&ndash;7650, with the origin at the lower left.
+            </dd>
+          </div>
+          <div>
+            <dt>Asking the plotter questions</dt>
+            <dd>
+              Output commands get a reply sent back to you over the websocket.
+              <code>OA;</code> returns the pen's position and state as <code>OA: x,y,pen</code>,
+              <code>OS;</code> the status byte, <code>OE;</code> the last error,
+              <code>OI;</code> the model. Escape commands work too: send the ESC character
+              (<code>\x1b</code>) then two characters, e.g. <code>\x1b.B</code> for free buffer
+              space, which replies <code>ESC.B: 60</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>The letter O is reserved</dt>
+            <dd>
+              The bridge treats every capital <code>O</code> as the start of an output command,
+              and expects exactly one more character then <code>;</code>. Anything else (for
+              example <code>RO90;</code> to rotate) closes the connection. Avoid other commands
+              containing <code>O</code>.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section id="examples">
+        <h2>Examples</h2>
+        <p class="help-intro">Draw a 50&nbsp;mm square, then ask where the pen is.</p>
+        <p>
+          <strong>Terminal</strong>, with <a href="https://github.com/vi/websocat" target="_blank" rel="noopener">websocat</a>.
+          Connect, then type or paste a line and press Enter. Replies print below. Wait for the
+          plot to finish before pressing Ctrl+C, because disconnecting can cut it short.
+        </p>
+        <pre class="code">websocat ws://plotpi.ts.batchmate.cloud:8181
+IN;SP4;PA 2000,2000;PD;PA 4000,2000;PA 4000,4000;PA 2000,4000;PA 2000,2000;PU;PA 0,0;
+OA;</pre>
+        <p><strong>Node 22+</strong> (built-in WebSocket):</p>
+        <pre class="code">const ws = new WebSocket("ws://plotpi.ts.batchmate.cloud:8181");
+ws.onmessage = (event) => console.log("plotter:", event.data); // replies to OA; etc.
+ws.onopen = () => {
+  ws.send("IN;SP4;PA 2000,2000;PD;");
+  ws.send("PA 4000,2000;PA 4000,4000;PA 2000,4000;PA 2000,2000;");
+  ws.send("PU;PA 0,0;OA;");
+};</pre>
+        <p><strong>Python</strong>, with <code>pip install websockets</code>:</p>
+        <pre class="code">import asyncio, websockets
+
+async def main():
+    async with websockets.connect("ws://plotpi.ts.batchmate.cloud:8181") as ws:
+        await ws.send("IN;SP4;PA 2000,2000;PD;PA 4000,2000;PA 4000,4000;PA 2000,4000;PA 2000,2000;PU;PA 0,0;")
+        await ws.send("OA;")
+        print(await ws.recv())  # e.g. "OA: 0,0,0" once the square is done
+
+asyncio.run(main())</pre>
+      </section>
+
+      <section id="under-the-hood">
+        <h2>Under the hood</h2>
+        <p>
+          The plotter's input buffer holds only 60 bytes, and it has no way to make the sender
+          wait, so anything sent while the buffer is full is lost. Both ways of reaching the
+          plotter deal with this the same way:
+        </p>
+        <ol class="help-list steps">
+          <li>Cut the HP-GL into pieces of at most 60 bytes.</li>
+          <li>
+            Ask the plotter how much buffer space is free by sending <code>ESC.B</code>
+            (<code>\x1b.B</code>). It answers with a number.
+          </li>
+          <li>If the next piece doesn't fit, wait 0.1&nbsp;s and ask again.</li>
+          <li>Send the piece, subtract its size from the free space, and repeat.</li>
+        </ol>
+        <dl class="help-list" style="margin-top: 10px">
+          <div>
+            <dt>The websocket: a Perl script</dt>
+            <dd>
+              <code>websocketd</code> starts a fresh copy of the <code>plotnet/bin/plot</code> Perl
+              script for every connection. It reads what you send, does the steps above, and also
+              catches output commands (<code>O?;</code> and <code>ESC.?</code>) so it can send the
+              plotter's reply back over the websocket.
+            </dd>
+          </div>
+          <div>
+            <dt>The queue: <code>itsaliveplot</code>, a bash script</dt>
+            <dd>
+              For each queued job, the queue runs <code>plot-file.sh</code>, which runs
+              <code>itsaliveplot</code> with the job's HP-GL file as input. It uses
+              <code>fold -w60</code> to cut the file into 60-byte lines, then the same check-and-wait
+              loop. If the plotter doesn't answer within a second it logs <code>Offline</code> and
+              exits, and the queue marks the job as failed.
+            </dd>
+          </div>
+        </dl>
+        <p style="margin-top: 10px"><strong><code>itsaliveplot</code></strong>, as it runs on the Pi:</p>
+        <pre class="code" style="max-height: none">#!/usr/bin/env bash
+
+DEV=/dev/ttyUSB0
+
+stty -F $DEV 9600 raw -echo
+exec 3&lt;&gt;$DEV
+
+
+log() {
+  1&gt;&amp;2 echo &quot;$@&quot;
+}
+buf_remaining() {
+  local bytes
+  printf &#x27;\x1B.B&#x27; &gt;&amp;3
+  IFS= read -t 1 -n6 bytes &lt;&amp;3
+  if [[ $? -ne 0 ]]; then
+    log &quot;Offline&quot;
+    exit 5
+  else
+    log &quot;Online&quot;
+  fi
+  available=&quot;${bytes:-0}&quot;
+}
+
+buf_remaining
+echo &quot;$available&quot;
+
+stdbuf -oL fold -w60 | while IFS= read -r line; do
+  needed=${#line}
+  while [[ $needed -gt $available ]]; do
+    sleep 0.1
+    buf_remaining
+  done
+  echo -n &quot;$line&quot; &gt;&amp;3
+  ((available-=$needed))
+  log &quot;$line (buf: $available bytes avail.)&quot;
+done</pre>
+      </section>
+
+      <section id="queue-impact">
+        <h2>How this affects the queue</h2>
+        <div class="notice">
+          <ul>
+            <li>
+              <strong>One cable, two senders.</strong> The queue's <code>itsaliveplot</code> and the
+              websocket's Perl script both write to the same serial port, and neither knows about
+              the other. If a queued plot is running when you send, the two command streams get mixed
+              together: both drawings are ruined, and the pen may scribble across the page.
+            </li>
+            <li>
+              <strong>The queue can't see you.</strong> It doesn't know a websocket plot is running.
+              Someone at the plotter can tap Print and start the next queued job in the middle of
+              yours.
+            </li>
+            <li>
+              <strong>A queue cancel or reset wipes your plot.</strong> When a queued job is
+              cancelled or fails, the queue clears the plotter's buffer and parks the pen. Anything
+              of yours still in the buffer is thrown away.
+            </li>
+            <li>
+              <strong>No checks.</strong> The queue holds every plot until someone confirms paper and
+              pens are loaded. The websocket doesn't. Make sure the paper is in and the right pens
+              are loaded before you send.
+            </li>
+            <li>
+              <strong>Two websocket users collide too.</strong> Each connection talks to the plotter
+              on its own, so two people connected at once interfere with each other just as badly.
+            </li>
+          </ul>
+        </div>
+        <p style="margin-top: 10px"><strong>Before you connect:</strong></p>
+        <ol class="help-list steps">
+          <li>
+            Open the <a href="/queue.html">Plot queue</a>. Only go ahead if nothing is under
+            <strong>Now plotting</strong>.
+          </li>
+          <li>
+            Tell the person at the plotter (or post in Zulip) that you're using it directly, so
+            nobody starts a queued plot meanwhile.
+          </li>
+          <li>Check the paper is loaded and the pens you need are in slots 4&ndash;8.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>
