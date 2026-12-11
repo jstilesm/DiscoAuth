@@ -42,6 +42,14 @@
           <a href="/queue.html">Plot queue</a> instead.</strong> The websocket is for when you need
           to drive the pen in real time.
         </p>
+        <div class="guide-note" role="note">
+          <p>
+            <strong>New: a secure websocket is set up for Recursers to use in the hub.</strong>
+            Connect to <code>wss://plotpi.ts.batchmate.cloud</code> over Tailscale. Use this one
+            instead of the older plain <code>ws://</code> addresses. See
+            <a href="#connect">How to connect</a>.
+          </p>
+        </div>
       </section>
 
       <section id="tailscale">
@@ -92,20 +100,24 @@
         <h2>How to connect</h2>
         <dl class="help-list">
           <div>
-            <dt>Over Tailscale (recommended)</dt>
-            <dd><code>ws://plotpi.ts.batchmate.cloud:8181</code></dd>
+            <dt>Secure websocket (use this)</dt>
+            <dd>
+              <code>wss://plotpi.ts.batchmate.cloud</code>. Only reachable on the Tailscale
+              network (see <a href="#tailscale">Joining the network</a>). Because it's
+              <code>wss://</code>, it works from <code>https://</code> pages as well as scripts and
+              terminals.
+            </dd>
           </div>
           <div>
-            <dt>On the RC network, without Tailscale</dt>
+            <dt>Certificate</dt>
             <dd>
-              <code>ws://plotpi.local:8181</code>. Wired connections are reliable. On RC Wi-Fi the
-              Pi often becomes unreachable after it has been idle for a while (the Wi-Fi stops
-              answering for its address), so use Tailscale if it won't connect.
+              The certificate expires on <strong>March 10, 2027</strong>. If you have any
+              questions, reach out to Chandler Redding (F2'26).
             </dd>
           </div>
           <div>
             <dt>From the internet</dt>
-            <dd>Not available. You must be on Tailscale or the RC network.</dd>
+            <dd>Not available. You must be on Tailscale.</dd>
           </div>
           <div>
             <dt>Test console in your browser</dt>
@@ -116,9 +128,10 @@
           </div>
         </dl>
         <p class="help-intro" style="margin-top: 10px">
-          It's plain <code>ws://</code>, not <code>wss://</code>. Browsers block plain websockets
-          from <code>https://</code> pages, so connect from a script, a terminal, or a page served
-          over <code>http://</code> (such as a local dev server).
+          <strong>Older plain addresses:</strong> <code>ws://plotpi.ts.batchmate.cloud:8181</code>
+          (Tailscale) and <code>ws://plotpi.local:8181</code> (RC network) still exist, but please
+          use the secure websocket above. Browsers block plain <code>ws://</code> from
+          <code>https://</code> pages, and <code>plotpi.local</code> often drops off RC Wi-Fi.
         </p>
       </section>
 
@@ -172,11 +185,11 @@
           Connect, then type or paste a line and press Enter. Replies print below. Wait for the
           plot to finish before pressing Ctrl+C, because disconnecting can cut it short.
         </p>
-        <pre class="code">websocat ws://plotpi.ts.batchmate.cloud:8181
+        <pre class="code">websocat wss://plotpi.ts.batchmate.cloud
 IN;SP4;PA 2000,2000;PD;PA 4000,2000;PA 4000,4000;PA 2000,4000;PA 2000,2000;PU;PA 0,0;
 OA;</pre>
         <p><strong>Node 22+</strong> (built-in WebSocket):</p>
-        <pre class="code">const ws = new WebSocket("ws://plotpi.ts.batchmate.cloud:8181");
+        <pre class="code">const ws = new WebSocket("wss://plotpi.ts.batchmate.cloud");
 ws.onmessage = (event) => console.log("plotter:", event.data); // replies to OA; etc.
 ws.onopen = () => {
   ws.send("IN;SP4;PA 2000,2000;PD;");
@@ -187,7 +200,7 @@ ws.onopen = () => {
         <pre class="code">import asyncio, websockets
 
 async def main():
-    async with websockets.connect("ws://plotpi.ts.batchmate.cloud:8181") as ws:
+    async with websockets.connect("wss://plotpi.ts.batchmate.cloud") as ws:
         await ws.send("IN;SP4;PA 2000,2000;PD;PA 4000,2000;PA 4000,4000;PA 2000,4000;PA 2000,2000;PU;PA 0,0;")
         await ws.send("OA;")
         print(await ws.recv())  # e.g. "OA: 0,0,0" once the square is done
@@ -232,44 +245,6 @@ asyncio.run(main())</pre>
             </dd>
           </div>
         </dl>
-        <p style="margin-top: 10px"><strong><code>itsaliveplot</code></strong>, as it runs on the Pi:</p>
-        <pre class="code" style="max-height: none">#!/usr/bin/env bash
-
-DEV=/dev/ttyUSB0
-
-stty -F $DEV 9600 raw -echo
-exec 3&lt;&gt;$DEV
-
-
-log() {
-  1&gt;&amp;2 echo &quot;$@&quot;
-}
-buf_remaining() {
-  local bytes
-  printf &#x27;\x1B.B&#x27; &gt;&amp;3
-  IFS= read -t 1 -n6 bytes &lt;&amp;3
-  if [[ $? -ne 0 ]]; then
-    log &quot;Offline&quot;
-    exit 5
-  else
-    log &quot;Online&quot;
-  fi
-  available=&quot;${bytes:-0}&quot;
-}
-
-buf_remaining
-echo &quot;$available&quot;
-
-stdbuf -oL fold -w60 | while IFS= read -r line; do
-  needed=${#line}
-  while [[ $needed -gt $available ]]; do
-    sleep 0.1
-    buf_remaining
-  done
-  echo -n &quot;$line&quot; &gt;&amp;3
-  ((available-=$needed))
-  log &quot;$line (buf: $available bytes avail.)&quot;
-done</pre>
       </section>
 
       <section id="queue-impact">
@@ -280,12 +255,12 @@ done</pre>
               <strong>One cable, two senders.</strong> The queue's <code>itsaliveplot</code> and the
               websocket's Perl script both write to the same serial port, and neither knows about
               the other. If a queued plot is running when you send, the two command streams get mixed
-              together: both drawings are ruined, and the pen may scribble across the page.
+              together.
             </li>
             <li>
-              <strong>The queue can't see you.</strong> It doesn't know a websocket plot is running.
+              <strong>The queue can't see the websocket running.</strong> It doesn't know a websocket plot is running.
               Someone at the plotter can tap Print and start the next queued job in the middle of
-              yours.
+              a print.
             </li>
             <li>
               <strong>A queue cancel or reset wipes your plot.</strong> When a queued job is
@@ -295,26 +270,14 @@ done</pre>
             <li>
               <strong>No checks.</strong> The queue holds every plot until someone confirms paper and
               pens are loaded. The websocket doesn't. Make sure the paper is in and the right pens
-              are loaded before you send.
+              are loaded before you use the websocket.
             </li>
             <li>
               <strong>Two websocket users collide too.</strong> Each connection talks to the plotter
-              on its own, so two people connected at once interfere with each other just as badly.
+              on its own, so two people connected at once interfere with each other as well.
             </li>
           </ul>
         </div>
-        <p style="margin-top: 10px"><strong>Before you connect:</strong></p>
-        <ol class="help-list steps">
-          <li>
-            Open the <a href="/queue.html">Plot queue</a>. Only go ahead if nothing is under
-            <strong>Now plotting</strong>.
-          </li>
-          <li>
-            Tell the person at the plotter (or post in Zulip) that you're using it directly, so
-            nobody starts a queued plot meanwhile.
-          </li>
-          <li>Check the paper is loaded and the pens you need are in slots 4&ndash;8.</li>
-        </ol>
       </section>
     </main>
   </body>

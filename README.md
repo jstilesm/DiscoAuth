@@ -14,7 +14,7 @@ Built by Jessica McDonnell (F1'26). Questions and ideas are welcome on Zulip.
 | **Home** | Guide to the machine: loading paper, the front-panel buttons, and loading pens (with videos), the pen map, a link to the HP ColorPro programming manual, and other plotter apps. |
 | **Drawing** | Draw freehand or with line, rectangle, triangle, ellipse and hatch-fill tools, or import an SVG. The drawing is converted to HP-GL, previewed, and can be sent to the queue. Shows stats including an estimated plot time. **Save** keeps your drawing in this browser so it survives a reload. |
 | **Plot queue** | What's plotting, what's next, and what recently finished, plus a live camera view of the plotter. You can cancel your own plots. |
-| **Websocket** | Documents the older live-control bridge, which skips the queue, for interactive projects. Read the disclaimer on that page before using it: it shares the plotter with the queue. |
+| **Websocket** | Documents the live-control bridge, which skips the queue, for interactive projects. Recursers should use the secure websocket, `wss://plotpi.ts.batchmate.cloud` (Tailscale only; certificate expires March 10, 2027). Read the disclaimer on that page before using it: it shares the plotter with the queue. |
 | **Help** | How the pieces fit together. |
 
 ### Things to know about the plotter
