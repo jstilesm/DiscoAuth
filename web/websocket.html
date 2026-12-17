@@ -42,14 +42,6 @@
           <a href="/queue.html">Plot queue</a> instead.</strong> The websocket is for when you need
           to drive the pen in real time.
         </p>
-        <div class="guide-note" role="note">
-          <p>
-            <strong>New: a secure websocket is set up for Recursers to use in the hub.</strong>
-            Connect to <code>wss://plotpi.ts.batchmate.cloud</code> over Tailscale. Use this one
-            instead of the older plain <code>ws://</code> addresses. See
-            <a href="#connect">How to connect</a>.
-          </p>
-        </div>
       </section>
 
       <section id="tailscale">
@@ -102,8 +94,11 @@
           <div>
             <dt>Secure websocket (use this)</dt>
             <dd>
-              <code>wss://plotpi.ts.batchmate.cloud</code>. Only reachable on the Tailscale
-              network (see <a href="#tailscale">Joining the network</a>). Because it's
+<div class="copy-field">
+                <input type="text" readonly value="wss://plotpi.ts.batchmate.cloud" aria-label="Secure websocket address" />
+                <button type="button">Copy</button>
+              </div>
+              Only reachable on the Tailscale network (see <a href="#tailscale">Joining the network</a>). Because it's
               <code>wss://</code>, it works from <code>https://</code> pages as well as scripts and
               terminals.
             </dd>
@@ -208,6 +203,32 @@ async def main():
 asyncio.run(main())</pre>
       </section>
 
+      <section id="ssh">
+        <h2>Logging in to the Pis (SSH)</h2>
+        <p class="help-intro">
+          Two Raspberry Pis run the plotter: <strong>plotpi</strong> runs the websocket bridge and
+          the scripts above, and <strong>plotscreen</strong> runs the queue and its touchscreen.
+          Both use the user <code>rc</code> with the password <code>plotter</code>.
+        </p>
+        <dl class="help-list">
+          <div>
+            <dt>plotpi, over Tailscale</dt>
+            <dd><code>ssh rc@plotpi.ts.batchmate.cloud</code></dd>
+          </div>
+          <div>
+            <dt>plotpi, on the RC network</dt>
+            <dd><code>ssh rc@plotpi.local</code></dd>
+          </div>
+          <div>
+            <dt>plotscreen, on the RC network</dt>
+            <dd><code>ssh rc@plotscreen.local</code></dd>
+          </div>
+        </dl>
+        <p class="help-intro" style="margin-top: 10px">
+          Please don't change the password!
+        </p>
+      </section>
+
       <section id="under-the-hood">
         <h2>Under the hood</h2>
         <p>
@@ -280,5 +301,6 @@ asyncio.run(main())</pre>
         </div>
       </section>
     </main>
+    <script src="/copy-field.js"></script>
   </body>
 </html>
